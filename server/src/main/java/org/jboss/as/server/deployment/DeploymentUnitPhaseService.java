@@ -40,12 +40,18 @@ import org.jboss.msc.value.InjectedValue;
  * @author <a href="mailto:ropalka@redhat.com">Richard Opalka</a>
  */
 final class DeploymentUnitPhaseService<T> implements Service<T> {
-
+    private static final Runnable DEFAULT_STOP_TASK = new Runnable() {
+        @Override
+        public void run() {
+            // Do nothing
+        }
+    };
     private final InjectedValue<DeployerChains> deployerChainsInjector = new InjectedValue<DeployerChains>();
     private final DeploymentUnit deploymentUnit;
     private final Phase phase;
     private final AttachmentKey<T> valueKey;
     private final List<AttachedDependency> injectedAttachedDependencies = new ArrayList<AttachedDependency>();
+    private final Runnable stopTask;
     /**
      * boolean value that tracks if this phase has already been run.
      *
@@ -53,18 +59,20 @@ final class DeploymentUnitPhaseService<T> implements Service<T> {
      */
     private final AtomicBoolean runOnce = new AtomicBoolean();
 
-    private DeploymentUnitPhaseService(final DeploymentUnit deploymentUnit, final Phase phase, final AttachmentKey<T> valueKey) {
+    private DeploymentUnitPhaseService(final DeploymentUnit deploymentUnit, final Phase phase, final AttachmentKey<T> valueKey, Runnable stopTask) {
         this.deploymentUnit = deploymentUnit;
         this.phase = phase;
         this.valueKey = valueKey;
+        this.stopTask = stopTask;
     }
 
-    private static <T> DeploymentUnitPhaseService<T> create(final DeploymentUnit deploymentUnit, final Phase phase, AttachmentKey<T> valueKey) {
-        return new DeploymentUnitPhaseService<T>(deploymentUnit, phase, valueKey);
+    static DeploymentUnitPhaseService<?> initial(final DeploymentUnit deploymentUnit, Runnable stopTask) {
+        Phase initialPhase = Phase.values()[0];
+        return new DeploymentUnitPhaseService<>(deploymentUnit, initialPhase, initialPhase.getPhaseKey(), stopTask);
     }
 
     static DeploymentUnitPhaseService<?> create(final DeploymentUnit deploymentUnit, final Phase phase) {
-        return create(deploymentUnit, phase, phase.getPhaseKey());
+        return new DeploymentUnitPhaseService<>(deploymentUnit, phase, phase.getPhaseKey(), DEFAULT_STOP_TASK);
     }
 
     @SuppressWarnings("unchecked")
@@ -228,6 +236,7 @@ final class DeploymentUnitPhaseService<T> implements Service<T> {
             final RegisteredDeploymentUnitProcessor prev = iterator.previous();
             safeUndeploy(deploymentUnitContext, phase, prev);
         }
+        this.stopTask.run();
     }
 
     private static void safeUndeploy(final DeploymentUnit deploymentUnit, final Phase phase, final RegisteredDeploymentUnitProcessor prev) {
