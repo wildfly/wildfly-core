@@ -189,6 +189,8 @@
         <!-- wildfly-maven-plugin-->
         <version.wildfly.plugin>6.2.0.Final</version.wildfly.plugin>
         <!-- plugins related to wildfly build and tooling -->
+        <version.dev.jbang>v0.143.0</version.dev.jbang>
+        <version.dev.jbang.jbang-maven-plugin>0.0.8</version.dev.jbang.jbang-maven-plugin>
         <version.org.wildfly.bom-builder-plugin>2.0.12.Final</version.org.wildfly.bom-builder-plugin>
         <version.org.wildfly.wildfly-maven-gpg-plugin>3.2.8.SP1</version.org.wildfly.wildfly-maven-gpg-plugin>
         <version.org.wildfly.licenses.plugin>2.5.1.Final</version.org.wildfly.licenses.plugin>
