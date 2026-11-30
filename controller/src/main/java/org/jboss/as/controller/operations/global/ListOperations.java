@@ -41,6 +41,7 @@ public class ListOperations {
             .build();
     public static final OperationDefinition LIST_REMOVE_DEFINITION = new SimpleOperationDefinitionBuilder("list-remove", ControllerResolver.getResolver("global"))
             .setParameters(AbstractCollectionHandler.NAME, AbstractCollectionHandler.VALUE, INDEX)
+            .setReplyType(ModelType.BOOLEAN)
             .build();
     public static final OperationDefinition LIST_CLEAR_DEFINITION = new SimpleOperationDefinitionBuilder("list-clear", ControllerResolver.getResolver("global"))
             .setParameters(AbstractCollectionHandler.NAME)
@@ -130,12 +131,19 @@ public class ListOperations {
             ModelNode value = model.get(VALUE.getName());
             ModelNode index = INDEX.resolveModelAttribute(context, model);
             List<ModelNode> res = new ArrayList<>(listAttribute.asList());
+            boolean removed;
             if (index.isDefined()) {
-                res.remove(index.asInt());
+                int indexValue = index.asInt();
+                if (indexValue < 0 || indexValue >= res.size()) {
+                    throw ControllerLogger.MGMT_OP_LOGGER.indexOutOfRangeInList(indexValue, model.get(NAME.getName()).asString(), res.size());
+                }
+                res.remove(indexValue);
+                removed = true;
             } else {
-                res.remove(value);
+                removed = res.remove(value);
             }
             listAttribute.set(res);
+            context.getResult().set(removed);
         }
     }
 
