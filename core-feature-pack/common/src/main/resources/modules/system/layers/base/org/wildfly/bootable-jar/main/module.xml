@@ -48,6 +48,7 @@
         <module name="org.jboss.dmr"/>
         <module name="org.jboss.as.process-controller"/>
         <module name="org.wildfly.common"/>
+        <module name="org.wildfly.core.logmanager"/>
         <module name="org.wildfly.security.elytron-private" services="import"/>
         <module name="org.jboss.as.cli"/>
     </dependencies>

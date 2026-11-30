@@ -7,6 +7,7 @@ package org.jboss.as.logging;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -28,6 +29,7 @@ import org.jboss.logmanager.LogContext;
 import org.jboss.logmanager.Logger;
 import org.junit.Before;
 import org.junit.Test;
+import org.wildfly.core.logmanager.WildFlyLogContextSelector;
 
 /**
  * @author <a href="mailto:jperkins@redhat.com">James R. Perkins</a>
@@ -357,7 +359,7 @@ public class RootSubsystemOperationsTestCase extends AbstractOperationsTestCase 
     }
 
     private Logger getLogger(final String loggingProfile) {
-        return LoggingProfileContextSelector.getInstance().get(loggingProfile).getLogger("org.jboss.as.logging.test");
+        return getLogContext(loggingProfile).getLogger("org.jboss.as.logging.test");
     }
 
     private static boolean setReadable(final Path path, final boolean readable) throws IOException {
@@ -376,5 +378,15 @@ public class RootSubsystemOperationsTestCase extends AbstractOperationsTestCase 
             return true;
         }
         return false;
+    }
+
+    private static LogContext getLogContext(final String profileName) {
+        final WildFlyLogContextSelector selector = WildFlyLogContextSelector.getContextSelector();
+        if (profileName == null) {
+            return selector.getLogContext();
+        }
+        final LogContext logContext = selector.getProfileContext(profileName);
+        assertNotNull("Logging profile context not found: " + profileName, logContext);
+        return logContext;
     }
 }

@@ -6,7 +6,6 @@ package org.jboss.as.cli;
 
 import java.io.File;
 import java.io.FileWriter;
-import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -18,9 +17,10 @@ import java.util.logging.LogManager;
 
 import org.jboss.as.cli.impl.CliLauncher;
 import org.jboss.logging.Logger;
-import org.jboss.logmanager.Configurator;
 import org.jboss.logmanager.LogContext;
-import org.jboss.logmanager.PropertyConfigurator;
+import org.jboss.logmanager.configuration.ContextConfiguration;
+import org.wildfly.core.logmanager.config.LogContextConfiguration;
+
 
 /**
 *
@@ -58,17 +58,13 @@ public class CommandLineMain {
                     // Attempt to configure based on defaults
                     logManager.readConfiguration();
                     // If configured a Configurator will be on the root logger
-                    if (LogContext.getSystemLogContext().getAttachment("", Configurator.ATTACHMENT_KEY) == null) {
+                    final ContextConfiguration foundConfig = LogContext.getSystemLogContext().getAttachment(ContextConfiguration.CONTEXT_CONFIGURATION_KEY);
+                    if (foundConfig == null || foundConfig.getHandlers().isEmpty()) {
                         if (!"OFF".equalsIgnoreCase(logLevel)) {
                             try {
-                                final PropertyConfigurator configurator = new PropertyConfigurator();
-                                // Get the root logger and attach the configurator, note we don't need to be concerned with security exceptions
-                                // as the logManager.readConfiguration() will have already failed the check
-                                final Configurator appearing = LogContext.getSystemLogContext().getLogger("").attachIfAbsent(Configurator.ATTACHMENT_KEY, configurator);
-                                if (appearing == null) {
-                                    configurator.configure(createLogManagerConfig(logLevel));
-                                }
-                            } catch (IOException e) {
+                                // The found configuration has no handlers, so there is nothing to close before replacing it
+                                LogContextConfiguration.create(LogContext.getSystemLogContext(), createLogManagerConfig(logLevel));
+                            } catch (Exception e) {
                                 System.err.println("ERROR: Could not configure LogManager");
                                 e.printStackTrace();
                             }

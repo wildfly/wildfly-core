@@ -1,0 +1,106 @@
+/*
+ * Copyright The WildFly Authors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+package org.wildfly.core.logmanager.config;
+
+import java.util.List;
+
+/**
+ * An object which is configurable via object properties.
+ *
+ * @author <a href="mailto:david.lloyd@redhat.com">David M. Lloyd</a>
+ */
+public interface PropertyConfigurable {
+
+    /**
+     * Set a property value from a string.
+     *
+     * @param propertyName the property name
+     * @param value        the property value
+     *
+     * @throws IllegalArgumentException if the given value is not acceptable for this property
+     */
+    void setPropertyValueString(String propertyName, String value) throws IllegalArgumentException;
+
+    /**
+     * Get the string property value with the given name.
+     *
+     * @param propertyName the property name
+     *
+     * @return the property value string
+     */
+    String getPropertyValueString(String propertyName);
+
+    /**
+     * Get the property value.
+     *
+     * @param propertyName the property name
+     *
+     * @return the property value
+     */
+    ValueExpression<String> getPropertyValueExpression(String propertyName);
+
+    /**
+     * Sets the expression value for the property.
+     *
+     * @param propertyName the name of the property
+     * @param expression   the expression used to resolve the value
+     */
+    void setPropertyValueExpression(String propertyName, String expression);
+
+    /**
+     * Determine whether the given property name is configured.
+     *
+     * @param propertyName the property name to test
+     *
+     * @return {@code true} if the name is configured, {@code false} otherwise
+     */
+    boolean hasProperty(String propertyName);
+
+    /**
+     * Remove a configured property.  Does not affect the underlying configured value; just removes it from the
+     * configuration.
+     *
+     * @param propertyName the property name
+     *
+     * @return {@code true} if the property name was removed, {@code false} if it was not present
+     */
+    boolean removeProperty(String propertyName);
+
+    /**
+     * Get the names of the configured properties in order.
+     *
+     * @return the property names
+     */
+    List<String> getPropertyNames();
+
+    /**
+     * Returns a collection of the constructor properties.
+     *
+     * @return a collection of the constructor properties.
+     */
+    List<String> getConstructorProperties();
+
+    /**
+     * Returns a collection of the methods to be invoked after the properties have been set.
+     *
+     * @return a collection of method names or an empty list
+     */
+    List<String> getPostConfigurationMethods();
+
+    /**
+     * Sets the method names to be invoked after the properties have been set.
+     *
+     * @param methodNames the method names to invoke
+     */
+    void setPostConfigurationMethods(String... methodNames);
+
+    /**
+     * Sets the method names to be invoked after the properties have been set.
+     *
+     * @param methodNames the method names to invoke
+     */
+    void setPostConfigurationMethods(List<String> methodNames);
+}

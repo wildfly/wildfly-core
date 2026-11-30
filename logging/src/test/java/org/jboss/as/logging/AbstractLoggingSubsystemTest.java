@@ -9,6 +9,7 @@ import static org.junit.Assert.assertTrue;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.charset.Charset;
 import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -46,7 +47,6 @@ import org.jboss.as.logging.handlers.Target;
 import org.jboss.as.logging.loggers.LoggerAttributes;
 import org.jboss.as.logging.loggers.LoggerResourceDefinition;
 import org.jboss.as.logging.loggers.RootLoggerResourceDefinition;
-import org.jboss.as.logging.logmanager.ConfigurationPersistence;
 import org.jboss.as.logging.resolvers.SizeResolver;
 import org.jboss.as.subsystem.test.AbstractSubsystemBaseTest;
 import org.jboss.as.subsystem.test.AdditionalInitialization;
@@ -55,13 +55,11 @@ import org.jboss.as.subsystem.test.SubsystemOperations;
 import org.jboss.dmr.ModelNode;
 import org.jboss.dmr.ModelType;
 import org.jboss.dmr.Property;
-import org.jboss.logmanager.Configurator;
 import org.jboss.logmanager.LogContext;
-import org.jboss.logmanager.PropertyConfigurator;
-import org.jboss.logmanager.config.FormatterConfiguration;
-import org.jboss.logmanager.config.HandlerConfiguration;
-import org.jboss.logmanager.config.LogContextConfiguration;
-import org.jboss.logmanager.config.LoggerConfiguration;
+import org.wildfly.core.logmanager.config.FormatterConfiguration;
+import org.wildfly.core.logmanager.config.HandlerConfiguration;
+import org.wildfly.core.logmanager.config.LogContextConfiguration;
+import org.wildfly.core.logmanager.config.LoggerConfiguration;
 import org.junit.After;
 import org.junit.Assert;
 import org.junit.BeforeClass;
@@ -209,8 +207,7 @@ public abstract class AbstractLoggingSubsystemTest extends AbstractSubsystemBase
         }
     }
 
-    void compare(final ModelNode currentModel, final ConfigurationPersistence config) throws OperationFailedException {
-        final LogContextConfiguration logContextConfig = config.getLogContextConfiguration();
+    void compare(final ModelNode currentModel, final LogContextConfiguration logContextConfig) throws OperationFailedException {
         final List<String> handlerNames = logContextConfig.getHandlerNames();
         final List<String> modelHandlerNames = getHandlerNames(currentModel);
         final List<String> missingConfigHandlers = new ArrayList<>(handlerNames);
@@ -229,7 +226,7 @@ public abstract class AbstractLoggingSubsystemTest extends AbstractSubsystemBase
 
     }
 
-    void compare(final String profileName, final ModelNode currentModel, final ConfigurationPersistence config) throws OperationFailedException {
+    void compare(final String profileName, final ModelNode currentModel, final LogContextConfiguration config) throws OperationFailedException {
         if (profileName == null) {
             compare(currentModel, config);
         } else {
@@ -347,6 +344,10 @@ public abstract class AbstractLoggingSubsystemTest extends AbstractSubsystemBase
                     }
                 } else if (modelPropertyName.equals(CommonAttributes.ENCODING.getName())) {
                     configValue = handlerConfig.getEncoding();
+                    // An undefined encoding uses the JVM's default charset
+                    if (!modelValue.isDefined()) {
+                        modelStringValue = Charset.defaultCharset().name();
+                    }
                 } else if (modelPropertyName.equals(AbstractHandlerDefinition.FORMATTER.getName()) || modelPropertyName.equals(AbstractHandlerDefinition.NAMED_FORMATTER.getName())) {
                     // Formatters are handled differently than most attributes. A named-formatter must be separately defined.
                     // The formatter attribute is really a PatternFormatter with the same name as the handler.
@@ -518,18 +519,6 @@ public abstract class AbstractLoggingSubsystemTest extends AbstractSubsystemBase
             return result.toString();
         }
         return xmlName;
-    }
-
-    @SuppressWarnings("ChainOfInstanceofChecks")
-    private LogContextConfiguration getLogContextConfiguration(final LogContext logContext) {
-        final Configurator configurator = logContext.getAttachment(CommonAttributes.ROOT_LOGGER_NAME, Configurator.ATTACHMENT_KEY);
-        if (configurator instanceof LogContextConfiguration) {
-            return (LogContextConfiguration) configurator;
-        }
-        if (configurator instanceof PropertyConfigurator) {
-            return ((PropertyConfigurator) configurator).getLogContextConfiguration();
-        }
-        return null;
     }
 
 
