@@ -23,7 +23,7 @@ public class EmbeddedControllerHandlerRegistrar {
     // LogContext class and the static field therein heavily. If the CLI-side LogContext
     // class and the modular side LogContext class are different, nothing works properly.
     // Since logmanager is a system pkg, the org.jboss.logging API stuff must be too
-    static final String[] EXTENDED_SYSTEM_PKGS = new String[] {"org.jboss.logging", "org.jboss.logmanager"};
+    static final String[] EXTENDED_SYSTEM_PKGS = new String[] {"org.jboss.logging", "org.jboss.logmanager", "org.wildfly.core.logmanager"};
     private static final boolean hasModules;
     private static final boolean modular;
 

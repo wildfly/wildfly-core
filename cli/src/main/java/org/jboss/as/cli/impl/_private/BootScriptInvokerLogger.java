@@ -117,4 +117,8 @@ public interface BootScriptInvokerLogger extends BasicLogger {
     @Message(id = 9, value = "Unexpected exception while processing CLI command %s from %s")
     IllegalStateException unexpectedCommandException(@Cause Throwable cause, String cmd, File file);
 
+    @Message(id = 20, value = "Failed to reset the log context configuration")
+    @LogMessage(level = Logger.Level.ERROR)
+    void failedToResetLogContext(@Cause Throwable cause);
+
 }
