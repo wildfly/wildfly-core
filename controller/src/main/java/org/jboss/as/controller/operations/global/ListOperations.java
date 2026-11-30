@@ -133,7 +133,9 @@ public class ListOperations {
             if (index.isDefined()) {
                 res.remove(index.asInt());
             } else {
-                res.remove(value);
+                if (!res.remove(value)) {
+                    throw ControllerLogger.MGMT_OP_LOGGER.valueNotFoundInList(value, model.get(NAME.getName()).asString());
+                }
             }
             listAttribute.set(res);
         }

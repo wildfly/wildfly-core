@@ -18,6 +18,7 @@ import org.jboss.as.controller.SimpleAttributeDefinition;
 import org.jboss.as.controller.SimpleAttributeDefinitionBuilder;
 import org.jboss.as.controller.SimpleOperationDefinitionBuilder;
 import org.jboss.as.controller.descriptions.common.ControllerResolver;
+import org.jboss.as.controller.logging.ControllerLogger;
 import org.jboss.dmr.ModelNode;
 import org.jboss.dmr.ModelType;
 
@@ -138,6 +139,9 @@ public class MapOperations {
 
         void updateModel(final OperationContext context, ModelNode model, AttributeDefinition attributeDefinition, ModelNode attribute) throws OperationFailedException {
             String key = KEY.resolveModelAttribute(context, model).asString();
+            if (!attribute.has(key)) {
+                throw ControllerLogger.MGMT_OP_LOGGER.keyNotFoundInMap(key, model.get(NAME.getName()).asString());
+            }
             attribute.remove(key);
             if(attribute.asList().isEmpty()){
                 attribute.clear();

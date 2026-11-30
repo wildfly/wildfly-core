@@ -189,6 +189,27 @@ public abstract class AbstractCollectionOperationsTestCase extends AbstractContr
     }
 
     @Test
+    public void testMapRemoveNonExistingKeyFails() throws OperationFailedException {
+        executeCheckNoFailure(createOperation("add", TEST_ADDRESS));
+
+        ModelNode op = createOperation("map-put", TEST_ADDRESS);
+        op.get("name").set(MAP_ATTRIBUTE_NAME);
+        op.get("key").set("map-key1");
+        op.get("value").set("map-value1");
+        executeCheckNoFailure(op);
+
+        op = createOperation("map-remove", TEST_ADDRESS);
+        op.get("name").set(MAP_ATTRIBUTE_NAME);
+        op.get("key").set("map-key-unknown");
+        ModelNode failure = executeCheckForFailure(op);
+        Assert.assertTrue(failure.toString(), failure.get("failure-description").asString().contains("WFLYCTL0546"));
+
+        Map<String, String> map = PropertiesAttributeDefinition.unwrapModel(ExpressionResolver.TEST_RESOLVER, runtimeMapAttributeValue);
+        Assert.assertEquals(1, map.size());
+        Assert.assertEquals("map-value1", map.get("map-key1"));
+    }
+
+    @Test
     public void testListOperations() throws OperationFailedException {
         executeCheckNoFailure(createOperation("add", TEST_ADDRESS));
 
@@ -286,6 +307,26 @@ public abstract class AbstractCollectionOperationsTestCase extends AbstractContr
         op.get("name").set(LIST_ATTRIBUTE.getName());
         op.get("value").set("one");*/
         executeCheckForFailure(op); //duplicates not allowed
+    }
+
+    @Test
+    public void testListRemoveNonExistingElementFails() throws OperationFailedException {
+        executeCheckNoFailure(createOperation("add", TEST_ADDRESS));
+
+        ModelNode op = createOperation("list-add", TEST_ADDRESS);
+        op.get("name").set(LIST_ATTRIBUTE_NAME);
+        op.get("value").set("value1");
+        executeCheckNoFailure(op);
+
+        op = createOperation("list-remove", TEST_ADDRESS);
+        op.get("name").set(LIST_ATTRIBUTE_NAME);
+        op.get("value").set("unknown");
+        ModelNode failure = executeCheckForFailure(op);
+        Assert.assertTrue(failure.toString(), failure.get("failure-description").asString().contains("WFLYCTL0545"));
+
+        List<String> list = StringListAttributeDefinition.unwrapValue(ExpressionResolver.TEST_RESOLVER, runtimeListAttributeValue);
+        Assert.assertEquals(1, list.size());
+        Assert.assertEquals("value1", list.get(0));
     }
 
     @Test

@@ -3911,4 +3911,10 @@ public interface ControllerLogger extends BasicLogger {
 
     @Message(id = 544, value = "The following attributes are rejected by the target model version regardless of their value: %s")
     String attributesRejectedRegardlessOfValue(Set<String> attributeNames);
+
+    @Message(id = 545, value = "Value %s is not present in list attribute '%s'")
+    OperationFailedException valueNotFoundInList(ModelNode value, String attributeName);
+
+    @Message(id = 546, value = "Key '%s' is not present in map attribute '%s'")
+    OperationFailedException keyNotFoundInMap(String key, String attributeName);
 }
