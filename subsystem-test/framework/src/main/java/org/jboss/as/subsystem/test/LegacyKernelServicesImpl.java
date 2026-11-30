@@ -4,6 +4,8 @@
  */
 package org.jboss.as.subsystem.test;
 
+import java.util.function.Consumer;
+
 import org.jboss.as.controller.ModelVersion;
 import org.jboss.as.controller.OperationFailedException;
 import org.jboss.as.controller.extension.ExtensionRegistry;
@@ -40,6 +42,13 @@ public class LegacyKernelServicesImpl extends AbstractKernelServicesImpl impleme
 
     @Override
     public ModelNode readTransformedModel(ModelVersion modelVersion, boolean includeDefaults) {
+        //Will throw an error since we are not the main controller
+        checkIsMainController();
+        return null;
+    }
+
+    @Override
+    public ModelNode readTransformedModel(ModelVersion modelVersion, boolean includeDefaults, Consumer<String> warningConsumer) {
         //Will throw an error since we are not the main controller
         checkIsMainController();
         return null;

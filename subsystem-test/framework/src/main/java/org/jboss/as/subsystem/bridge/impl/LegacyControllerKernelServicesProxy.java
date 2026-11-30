@@ -5,6 +5,7 @@
 package org.jboss.as.subsystem.bridge.impl;
 
 import java.lang.reflect.Method;
+import java.util.function.Consumer;
 
 import org.jboss.as.controller.ModelVersion;
 import org.jboss.as.controller.transform.OperationTransformer;
@@ -31,12 +32,17 @@ public class LegacyControllerKernelServicesProxy extends ModelTestLegacyControll
 
     @Override
     public KernelServices getLegacyServices(ModelVersion modelVersion) {
-        throw new IllegalStateException("Can only be called for the main controller");
+        throw canOnlyBeCalledForMainController();
     }
 
     @Override
     public OperationTransformer.TransformedOperation executeInMainAndGetTheTransformedOperation(ModelNode op, ModelVersion modelVersion) {
-        throw new IllegalStateException("Can only be called for the main controller");
+        throw canOnlyBeCalledForMainController();
+    }
+
+    @Override
+    public ModelNode readTransformedModel(ModelVersion modelVersion, boolean includeDefaults, Consumer<String> warningConsumer) {
+        throw canOnlyBeCalledForMainController();
     }
 
     @Override
