@@ -1133,6 +1133,13 @@
                 <groupId>org.jboss.shrinkwrap</groupId>
                 <artifactId>shrinkwrap-impl-base</artifactId>
                 <version>${version.org.jboss.shrinkwrap.shrinkwrap}</version>
+                <exclusions>
+                    <!-- TODO Remove workaround once https://github.com/shrinkwrap/shrinkwrap/issues/273 is fixed -->
+                    <exclusion>
+                        <groupId>com.sun.activation</groupId>
+                        <artifactId>javax.activation</artifactId>
+                    </exclusion>
+                </exclusions>
             </dependency>
             <dependency>
                 <groupId>org.jboss.slf4j</groupId>
