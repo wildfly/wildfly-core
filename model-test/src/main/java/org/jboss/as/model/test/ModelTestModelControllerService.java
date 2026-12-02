@@ -347,12 +347,17 @@ public abstract class ModelTestModelControllerService extends AbstractController
     }
 
     /**
-     * This is the constructor to use for WildFly 42.0.0 core model tests
+     * This is the constructor to be used for WildFly 42.0.0 core model tests and future tests that uses the same
+     * AbstractControllerService constructor signature this method calls.
+     * <p>
+     * If AbstractControllerService constructor changes, a new ModelTestModelControllerService with a new ControllerXYxBaseline
+     * enum discriminator needs to be created together with a new set of Model Controller adapters in wildfly-legacy-test using
+     * the new signature.
      */
     protected ModelTestModelControllerService(final ProcessType processType, final Stability stability, final RunningModeControl runningModeControl, final TransformerRegistry transformerRegistry,
                                               final StringConfigurationPersister persister, final ModelTestOperationValidatorFilter validateOpsFilter,
                                               final ResourceDefinition rootResourceDefinition, final ControlledProcessState processState,
-                                              final ExpressionResolver expressionResolver, final CapabilityRegistry capabilityRegistry, final Controller42x version) {
+                                              final ExpressionResolver expressionResolver, final CapabilityRegistry capabilityRegistry, final Controller42xBaseline version) {
         super(null,
                 null,
                 processType,
@@ -375,12 +380,17 @@ public abstract class ModelTestModelControllerService extends AbstractController
     }
 
     /**
-     * This is the constructor to use for WildFly 42.0.0 subsystem tests
+     * This is the constructor to be used as baseline for WildFly 42.0.0 subsystem tests and future tests that uses the same
+     * AbstractControllerService constructor signature this method calls.
+     * <p>
+     * If AbstractControllerService constructor changes, a new ModelTestModelControllerService with a new ControllerXYxBaseline
+     * enum discriminator needs to be created together with a new set of Model Controller adapters in wildfly-legacy-test using
+     * the new signature.
      */
     protected ModelTestModelControllerService(final ProcessType processType, Stability stability, final RunningModeControl runningModeControl, final TransformerRegistry transformerRegistry,
                                               final StringConfigurationPersister persister, final ModelTestOperationValidatorFilter validateOpsFilter,
                                               final ResourceDefinition resourceDefinition, final ExpressionResolver expressionResolver, final ControlledProcessState processState,
-                                              final CapabilityRegistry capabilityRegistry, final Controller42x version) {
+                                              final CapabilityRegistry capabilityRegistry, final Controller42xBaseline version) {
         super(null,
                 null,
                 processType,
@@ -729,9 +739,9 @@ public abstract class ModelTestModelControllerService extends AbstractController
         }
     }
 
-    public static class Controller42x {
-        public static Controller42x INSTANCE = new Controller42x();
-        private Controller42x() {
+    public static class Controller42xBaseline {
+        public static Controller42xBaseline INSTANCE = new Controller42xBaseline();
+        private Controller42xBaseline() {
         }
     }
 }
