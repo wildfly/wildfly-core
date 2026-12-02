@@ -76,7 +76,7 @@ import org.wildfly.security.x500.cert.acme.CertificateAuthority;
  */
 class CertificateAuthorityAccountDefinition extends SimpleResourceDefinition {
 
-    private static final String EXTERNAL_ACCOUNT_BINDING_CREDENTIAL_REFERENCE_KEY_SUFFIX = ElytronDescriptionConstants.EXTERNAL_ACCOUNT_BINDING;
+    private static final String EXTERNAL_ACCOUNT_BINDING_CREDENTIAL_REFERENCE_QUALIFIER = ElytronDescriptionConstants.EXTERNAL_ACCOUNT_BINDING;
 
     private static final AttributeParser SIMPLE_ELEMENT_PARSER = new AttributeParser() {
         @Override
@@ -155,6 +155,7 @@ class CertificateAuthorityAccountDefinition extends SimpleResourceDefinition {
 
     static final ObjectTypeAttributeDefinition EXTERNAL_ACCOUNT_BINDING_CREDENTIAL_REFERENCE = CredentialReference.getAttributeBuilder(
             CredentialReference.CREDENTIAL_REFERENCE, CredentialReference.CREDENTIAL_REFERENCE, false, true)
+            .setSuffix(CredentialReference.CREDENTIAL_REFERENCE)
             .setRestartAllServices()
             .setStability(Stability.PREVIEW)
             .build();
@@ -233,7 +234,7 @@ class CertificateAuthorityAccountDefinition extends SimpleResourceDefinition {
             ModelNode externalAccountBinding = resource.getModel().get(ElytronDescriptionConstants.EXTERNAL_ACCOUNT_BINDING);
             if (externalAccountBinding.isDefined()) {
                 handleCredentialReferenceUpdate(context, externalAccountBinding.get(CredentialReference.CREDENTIAL_REFERENCE),
-                        CredentialReference.CREDENTIAL_REFERENCE, EXTERNAL_ACCOUNT_BINDING_CREDENTIAL_REFERENCE_KEY_SUFFIX);
+                        CredentialReference.CREDENTIAL_REFERENCE, EXTERNAL_ACCOUNT_BINDING_CREDENTIAL_REFERENCE_QUALIFIER);
             }
         }
 
@@ -271,7 +272,7 @@ class CertificateAuthorityAccountDefinition extends SimpleResourceDefinition {
                         : model.get(ElytronDescriptionConstants.EXTERNAL_ACCOUNT_BINDING);
                 externalAccountBindingCredentialSourceSupplier = CredentialReference.getCredentialSourceSupplier(context,
                         EXTERNAL_ACCOUNT_BINDING_CREDENTIAL_REFERENCE, externalAccountBindingOperation, acmeAccountServiceBuilder,
-                        EXTERNAL_ACCOUNT_BINDING_CREDENTIAL_REFERENCE_KEY_SUFFIX);
+                        EXTERNAL_ACCOUNT_BINDING_CREDENTIAL_REFERENCE_QUALIFIER);
             }
             acmeAccountService.getExternalAccountBindingCredentialSourceSupplierInjector().inject(externalAccountBindingCredentialSourceSupplier);
 
@@ -291,7 +292,7 @@ class CertificateAuthorityAccountDefinition extends SimpleResourceDefinition {
             ModelNode externalAccountBinding = resource.getModel().get(ElytronDescriptionConstants.EXTERNAL_ACCOUNT_BINDING);
             if (externalAccountBinding.isDefined()) {
                 rollbackCredentialStoreUpdate(EXTERNAL_ACCOUNT_BINDING_CREDENTIAL_REFERENCE, context,
-                        externalAccountBinding.get(CredentialReference.CREDENTIAL_REFERENCE), EXTERNAL_ACCOUNT_BINDING_CREDENTIAL_REFERENCE_KEY_SUFFIX);
+                        externalAccountBinding.get(CredentialReference.CREDENTIAL_REFERENCE), EXTERNAL_ACCOUNT_BINDING_CREDENTIAL_REFERENCE_QUALIFIER);
             }
         }
     }

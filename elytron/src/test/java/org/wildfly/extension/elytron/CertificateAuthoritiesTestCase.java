@@ -16,9 +16,6 @@ import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
-import static org.junit.Assume.assumeTrue;
-
-import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -210,7 +207,6 @@ public class CertificateAuthoritiesTestCase extends AbstractSubsystemTest {
 
     @Test
     public void testAddCertificateAuthorityAccountWithExternalAccountBinding() throws Exception {
-        assumeTrue(isAcmeExternalAccountBindingSupported());
         addKeyStore(ACCOUNTS_KEYSTORE_NAME);
         addCertificateAuthorityAccountWithExternalAccountBinding("alias");
         try {
@@ -229,7 +225,6 @@ public class CertificateAuthoritiesTestCase extends AbstractSubsystemTest {
 
     @Test
     public void testAddCertificateAuthorityAccountWithExternalAccountBindingClearTextCredentialReference() throws Exception {
-        assumeTrue(isAcmeExternalAccountBindingSupported());
         addKeyStore(ACCOUNTS_KEYSTORE_NAME);
         try {
             ModelNode operation = createAddCertificateAuthorityAccountOperation("alias");
@@ -317,7 +312,6 @@ public class CertificateAuthoritiesTestCase extends AbstractSubsystemTest {
 
     @Test
     public void testCreateAccountWithExternalAccountBinding() throws Exception {
-        assumeTrue(isAcmeExternalAccountBindingSupported());
         addKeyStore(ACCOUNTS_KEYSTORE_NAME);
         addCertificateAuthorityWithoutStagingUrl();
         ModelNode addAccount = createAddCertificateAuthorityAccountWithCustomCAOperation("account1v2");
@@ -755,15 +749,6 @@ public class CertificateAuthoritiesTestCase extends AbstractSubsystemTest {
     private AcmeAccount getAcmeAccount() {
         ServiceName serviceName = Capabilities.CERTIFICATE_AUTHORITY_ACCOUNT_RUNTIME_CAPABILITY.getCapabilityServiceName(CERTIFICATE_AUTHORITY_ACCOUNT_NAME);
         return (AcmeAccount) services.getContainer().getService(serviceName).getValue();
-    }
-
-    private static boolean isAcmeExternalAccountBindingSupported() {
-        try {
-            Method method = AcmeAccount.Builder.class.getMethod("setExternalAccountBinding", String.class, String.class);
-            return method != null;
-        } catch (NoSuchMethodException e) {
-            return false;
-        }
     }
 
     private KeyStore getKeyStore(String keyStoreName) {
