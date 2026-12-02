@@ -63,8 +63,7 @@ public class StandaloneScriptTestCase extends ScriptTestCase {
         return List.of(
                 Map.of(),
                 Map.of("GC_LOG", "true"),
-                Map.of("MODULE_OPTS", "-javaagent:logging-agent-tests.jar=" + LoggingAgent.DEBUG_ARG),
-                Map.of("SECMGR", SECMGR_VALUE)
+                Map.of("MODULE_OPTS", "-javaagent:logging-agent-tests.jar=" + LoggingAgent.DEBUG_ARG)
         );
     }
 
@@ -117,16 +116,13 @@ public class StandaloneScriptTestCase extends ScriptTestCase {
         Assert.assertNotNull("The process is null and may have failed to start.", script);
         Assert.assertTrue("The process is not running and should be", script.isAlive());
 
-        ModelControllerClient client = TestSuiteEnvironment.getModelControllerClient();
-        ServerHelper.checkBootErrors(client, PathAddress.EMPTY_ADDRESS);
-        ServerHelper.checkInputArgs(client, PathAddress.EMPTY_ADDRESS, DEFAULT_EXPECTED_INPUT_ARGS);
+        try (ModelControllerClient client = TestSuiteEnvironment.createModelControllerClient()) {
+            ServerHelper.checkBootErrors(client, PathAddress.EMPTY_ADDRESS);
+            ServerHelper.checkInputArgs(client, PathAddress.EMPTY_ADDRESS, DEFAULT_EXPECTED_INPUT_ARGS);
+        }
 
         final var stdout = script.getStdoutAsString();
-        if (supportsEnhancedSecurityManager() && env.containsKey("SECMGR")) {
-            Assert.assertTrue("Expected to find -Djava.security.manager=allow in the JVM parameters.", stdout.contains("-Djava.security.manager=allow"));
-        } else {
-            Assert.assertFalse("Did not expect to find -Djava.security.manager=allow in the JVM parameters.", stdout.contains("-Djava.security.manager=allow"));
-        }
+        Assert.assertFalse("Did not expect to find -Djava.security.manager=allow in the JVM parameters.", stdout.contains("-Djava.security.manager=allow"));
 
         // test WFCORE-5917
         if (!script.getContainerHome().toString().trim().contains(" ")) {
@@ -184,7 +180,7 @@ public class StandaloneScriptTestCase extends ScriptTestCase {
         final Callable<ModelNode> callable = new Callable<ModelNode>() {
             @Override
             public ModelNode call() throws Exception {
-                try (ModelControllerClient client = TestSuiteEnvironment.getModelControllerClient()) {
+                try (ModelControllerClient client = TestSuiteEnvironment.createModelControllerClient()) {
                     return executeOperation(client, Operations.createOperation("shutdown"));
                 }
             }
