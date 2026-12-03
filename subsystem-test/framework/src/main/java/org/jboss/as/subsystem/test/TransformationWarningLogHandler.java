@@ -80,23 +80,8 @@ class TransformationWarningLogHandler extends Handler {
                     consumer.accept(cleanMessage(problem.toString()));
                 }
             }
-        } else {
-            String msg = record.getMessage();
-            if (msg != null && !msg.isEmpty()) {
-                int start = msg.indexOf("produced the following warning(s): [");
-                if (start != -1 && msg.endsWith("]")) {
-                    String inner = msg.substring(start + "produced the following warning(s): [".length(), msg.length() - 1);
-                    String[] lines = inner.split("\n\\s*,?\\s*");
-                    for (String line : lines) {
-                        String cleaned = cleanMessage(line);
-                        if (!cleaned.isEmpty()) {
-                            consumer.accept(cleaned);
-                        }
-                    }
-                } else {
-                    consumer.accept(cleanMessage(msg));
-                }
-            }
+        } else if (record.getMessage() != null && !record.getMessage().isEmpty()) {
+            consumer.accept(cleanMessage(record.getMessage()));
         }
     }
 
