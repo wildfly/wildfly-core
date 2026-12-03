@@ -347,6 +347,72 @@ public abstract class ModelTestModelControllerService extends AbstractController
     }
 
     /**
+     * This is the constructor to be used for WildFly 42.0.0 core model tests and future tests that uses the same
+     * AbstractControllerService constructor signature this method calls.
+     * <p>
+     * If AbstractControllerService constructor changes, a new ModelTestModelControllerService with a new ControllerXYxBaseline
+     * enum discriminator needs to be created together with a new set of Model Controller adapters in wildfly-legacy-test using
+     * the new signature.
+     */
+    protected ModelTestModelControllerService(final ProcessType processType, final Stability stability, final RunningModeControl runningModeControl, final TransformerRegistry transformerRegistry,
+                                              final StringConfigurationPersister persister, final ModelTestOperationValidatorFilter validateOpsFilter,
+                                              final ResourceDefinition rootResourceDefinition, final ControlledProcessState processState,
+                                              final ExpressionResolver expressionResolver, final CapabilityRegistry capabilityRegistry, final Controller42xBaseline version) {
+        super(null,
+                null,
+                processType,
+                stability,
+                runningModeControl,
+                persister,
+                processState == null ? new ControlledProcessState(true) : processState,
+                rootResourceDefinition,
+                null,
+                expressionResolver,
+                AuditLogger.NO_OP_LOGGER,
+                new DelegatingConfigurableAuthorizer(),
+                new ManagementSecurityIdentitySupplier(),
+                capabilityRegistry,
+                null);
+        this.persister = persister;
+        this.transformerRegistry = transformerRegistry;
+        this.validateOpsFilter = validateOpsFilter;
+        this.runningModeControl = runningModeControl;
+    }
+
+    /**
+     * This is the constructor to be used as baseline for WildFly 42.0.0 subsystem tests and future tests that uses the same
+     * AbstractControllerService constructor signature this method calls.
+     * <p>
+     * If AbstractControllerService constructor changes, a new ModelTestModelControllerService with a new ControllerXYxBaseline
+     * enum discriminator needs to be created together with a new set of Model Controller adapters in wildfly-legacy-test using
+     * the new signature.
+     */
+    protected ModelTestModelControllerService(final ProcessType processType, Stability stability, final RunningModeControl runningModeControl, final TransformerRegistry transformerRegistry,
+                                              final StringConfigurationPersister persister, final ModelTestOperationValidatorFilter validateOpsFilter,
+                                              final ResourceDefinition resourceDefinition, final ExpressionResolver expressionResolver, final ControlledProcessState processState,
+                                              final CapabilityRegistry capabilityRegistry, final Controller42xBaseline version) {
+        super(null,
+                null,
+                processType,
+                stability,
+                runningModeControl,
+                persister,
+                processState == null ? new ControlledProcessState(true) : processState,
+                resourceDefinition,
+                null,
+                expressionResolver != null ? expressionResolver : ExpressionResolver.TEST_RESOLVER,
+                AuditLogger.NO_OP_LOGGER,
+                new DelegatingConfigurableAuthorizer(),
+                new ManagementSecurityIdentitySupplier(),
+                capabilityRegistry,
+                null);
+        this.persister = persister;
+        this.transformerRegistry = transformerRegistry;
+        this.validateOpsFilter = validateOpsFilter;
+        this.runningModeControl = runningModeControl;
+    }
+
+    /**
      * This is the constructor to use for current core model tests
      */
     protected ModelTestModelControllerService(final ProcessType processType, final Stability stability, final RunningModeControl runningModeControl, final TransformerRegistry transformerRegistry,
@@ -359,7 +425,8 @@ public abstract class ModelTestModelControllerService extends AbstractController
                 stability,
                 runningModeControl,
                 persister,
-                processState == null ? new ControlledProcessState(true) : processState, rootResourceDefinition,
+                processState == null ? new ControlledProcessState(true) : processState,
+                rootResourceDefinition,
                 null,
                 expressionResolver,
                 AuditLogger.NO_OP_LOGGER,
@@ -387,9 +454,11 @@ public abstract class ModelTestModelControllerService extends AbstractController
                 runningModeControl,
                 persister,
                 processState == null ? new ControlledProcessState(true) : processState,
-                resourceDefinition, null,
+                resourceDefinition,
+                null,
                 expressionResolver != null ? expressionResolver : ExpressionResolver.TEST_RESOLVER,
-                AuditLogger.NO_OP_LOGGER, new DelegatingConfigurableAuthorizer(),
+                AuditLogger.NO_OP_LOGGER,
+                new DelegatingConfigurableAuthorizer(),
                 new ManagementSecurityIdentitySupplier(),
                 capabilityRegistry,
                 null);
@@ -667,6 +736,12 @@ public abstract class ModelTestModelControllerService extends AbstractController
     public static class Controller41x {
         public static Controller41x INSTANCE = new Controller41x();
         private Controller41x() {
+        }
+    }
+
+    public static class Controller42xBaseline {
+        public static Controller42xBaseline INSTANCE = new Controller42xBaseline();
+        private Controller42xBaseline() {
         }
     }
 }
