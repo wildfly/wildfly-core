@@ -33,7 +33,7 @@ public enum ModelTestControllerVersion {
     WILDFLY_42_0_0("42.0.0.Final", false, "42.0.0", "34.0.0.Final", "wf42");
 
     private final String mavenGavVersion;
-    private final String testControllerVersion;
+    private final String testControllerBaseLineVersion;
     private final boolean eap;
     private final boolean validLegacyController;
     private final String coreVersion;
@@ -47,20 +47,20 @@ public enum ModelTestControllerVersion {
     private final Stability stability;
     private final boolean ignored;
 
-    ModelTestControllerVersion(String mavenGavVersion, boolean eap, String testControllerVersion, String realVersionName) {
-        this(mavenGavVersion, eap, testControllerVersion, null, realVersionName);
+    ModelTestControllerVersion(String mavenGavVersion, boolean eap, String testControllerBaseLineVersion, String realVersionName) {
+        this(mavenGavVersion, eap, testControllerBaseLineVersion, null, realVersionName);
     }
 
-    ModelTestControllerVersion(String mavenGavVersion, boolean eap, String testControllerVersion, String coreVersion, String realVersionName) {
-        this(mavenGavVersion, eap, testControllerVersion, coreVersion, realVersionName, false);
+    ModelTestControllerVersion(String mavenGavVersion, boolean eap, String testControllerBaseLineVersion, String coreVersion, String realVersionName) {
+        this(mavenGavVersion, eap, testControllerBaseLineVersion, coreVersion, realVersionName, false);
     }
 
-    ModelTestControllerVersion(String mavenGavVersion, boolean eap, String testControllerVersion, String coreVersion, String realVersionName, boolean ignored) {
+    ModelTestControllerVersion(String mavenGavVersion, boolean eap, String testControllerBaseLineVersion, String coreVersion, String realVersionName, boolean ignored) {
         this.mavenGavVersion = mavenGavVersion;
-        this.testControllerVersion = testControllerVersion;
+        this.testControllerBaseLineVersion = testControllerBaseLineVersion;
         this.eap = eap;
         this.stability = eap ? Stability.DEFAULT : Stability.COMMUNITY;
-        this.validLegacyController = testControllerVersion != null;
+        this.validLegacyController = this.testControllerBaseLineVersion != null;
         this.coreVersion = coreVersion == null ? mavenGavVersion : coreVersion; //full == core
         this.realVersionName = realVersionName;
         this.ignored = ignored;
@@ -92,8 +92,8 @@ public enum ModelTestControllerVersion {
         return mavenGavVersion;
     }
 
-    public String getTestControllerVersion() {
-        return testControllerVersion;
+    public String getTestControllerBaseLineVersion() {
+        return testControllerBaseLineVersion;
     }
 
     public boolean isEap() {

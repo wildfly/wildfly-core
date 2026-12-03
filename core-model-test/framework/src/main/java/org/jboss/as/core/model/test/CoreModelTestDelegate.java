@@ -729,7 +729,7 @@ public class CoreModelTestDelegate {
                     String hostControllerArtifactId = testControllerVersion.getHostControllerMavenArtifactId();
 
                     classLoaderBuilder.addRecursiveMavenResourceURL(groupId + ":" + hostControllerArtifactId + ":" + testControllerVersion.getCoreVersion());
-                    classLoaderBuilder.addMavenResourceURL("org.wildfly.legacy.test:wildfly-legacy-core-" + testControllerVersion.getTestControllerVersion() + ":" + Version.LEGACY_TEST_CONTROLLER_VERSION);
+                    classLoaderBuilder.addMavenResourceURL("org.wildfly.legacy.test:wildfly-legacy-core-" + testControllerVersion.getTestControllerBaseLineVersion() + ":" + Version.LEGACY_TEST_CONTROLLER_VERSION);
 
                 }
                 legacyCl = classLoaderBuilder.build();
