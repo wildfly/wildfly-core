@@ -57,9 +57,7 @@ import org.jboss.as.server.logging.EarlyLoggingInit;
 import org.jboss.as.process.ExitCodes;
 import org.jboss.as.version.ProductConfig;
 import org.jboss.dmr.ModelNode;
-import org.jboss.logmanager.Configurator;
 import org.jboss.logmanager.LogContext;
-import org.jboss.logmanager.PropertyConfigurator;
 import org.jboss.modules.Module;
 import org.jboss.modules.ModuleClassLoader;
 import org.jboss.modules.ModuleLoader;
@@ -89,6 +87,7 @@ import static org.wildfly.core.jar.runtime.Constants.SERVER_STATE;
 import static org.wildfly.core.jar.runtime.Constants.SHA1;
 import static org.wildfly.core.jar.runtime.Constants.STOPPED;
 import org.wildfly.core.jar.runtime.Server.ShutdownHandler;
+import org.wildfly.core.logmanager.config.LogContextConfiguration;
 
 /**
  *
@@ -263,12 +262,12 @@ public final class BootableJar implements ShutdownHandler {
         if (Files.exists(loggingProperties)) {
             try (final InputStream in = Files.newInputStream(loggingProperties)) {
                 environment.setSystemProperty(LOG_BOOT_FILE_PROP, bootLog.toAbsolutePath().toString());
-                // The LogManager.readConfiguration() uses the LogContext.getSystemLogContext(). Since we create our
-                // own LogContext we need to configure the context and attach the configurator to the root logger. The
-                // logging subsystem will use this configurator to determine what resources may need to be reconfigured.
-                PropertyConfigurator configurator = new PropertyConfigurator(logContext);
-                configurator.configure(in);
-                logContext.getLogger("").attach(Configurator.ATTACHMENT_KEY, configurator);
+                // LogManager.readConfiguration() configures LogContext.getSystemLogContext(), not this log context, so the
+                // configuration is created here and attached to the log context. The logging subsystem uses the attached
+                // configuration to determine which resources need to be reconfigured.
+                final Properties properties = new Properties();
+                properties.load(new InputStreamReader(in, StandardCharsets.UTF_8));
+                LogContextConfiguration.create(logContext, properties);
             }
         }
         return logContext;

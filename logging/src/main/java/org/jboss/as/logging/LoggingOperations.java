@@ -26,7 +26,8 @@ import org.jboss.as.logging.logmanager.ConfigurationPersistence;
 import org.jboss.as.server.ServerEnvironment;
 import org.jboss.dmr.ModelNode;
 import org.jboss.logmanager.LogContext;
-import org.jboss.logmanager.config.LogContextConfiguration;
+import org.wildfly.core.logmanager.WildFlyLogContextSelector;
+import org.wildfly.core.logmanager.config.LogContextConfiguration;
 import org.wildfly.security.manager.WildFlySecurityManager;
 
 /**
@@ -75,7 +76,7 @@ public final class LoggingOperations {
         final PathAddress address = context.getCurrentAddress();
         final ConfigurationPersistence configurationPersistence;
         if (LoggingProfileOperations.isLoggingProfileAddress(address)) {
-            final LogContext logContext = LoggingProfileContextSelector.getInstance().getOrCreate(LoggingProfileOperations.getLoggingProfileName(address));
+            final LogContext logContext = WildFlyLogContextSelector.getContextSelector().getOrCreateProfile(LoggingProfileOperations.getLoggingProfileName(address));
             configurationPersistence = ConfigurationPersistence.getOrCreateConfigurationPersistence(logContext);
         } else {
             configurationPersistence = ConfigurationPersistence.getOrCreateConfigurationPersistence();
@@ -87,7 +88,7 @@ public final class LoggingOperations {
         final PathAddress address = context.getCurrentAddress();
         final LogContext logContext;
         if (LoggingProfileOperations.isLoggingProfileAddress(address)) {
-            logContext = LoggingProfileContextSelector.getInstance().get(LoggingProfileOperations.getLoggingProfileName(address));
+            logContext = WildFlyLogContextSelector.getContextSelector().getProfileContext(LoggingProfileOperations.getLoggingProfileName(address));
         } else {
             logContext = LogContext.getLogContext();
         }
