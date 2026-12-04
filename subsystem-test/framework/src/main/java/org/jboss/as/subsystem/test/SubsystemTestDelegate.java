@@ -747,7 +747,7 @@ final class SubsystemTestDelegate {
             classLoaderBuilder.addMavenResourceURL("org.wildfly.core:wildfly-model-test:" + ModelTestControllerVersion.CurrentVersion.VERSION);
             classLoaderBuilder.addMavenResourceURL("org.wildfly.legacy.test:wildfly-legacy-spi:" + Version.LEGACY_TEST_CONTROLLER_VERSION);
 
-            if (testControllerVersion != ModelTestControllerVersion.MASTER && testControllerVersion.getTestControllerVersion() != null) {
+            if (testControllerVersion != ModelTestControllerVersion.MASTER && testControllerVersion.getTestControllerBaseLineVersion() != null) {
                 String groupId = testControllerVersion.getCoreMavenGroupId();
                 String serverArtifactId = testControllerVersion.getServerMavenArtifactId();
                 classLoaderBuilder.addRecursiveMavenResourceURL(groupId + ":" + serverArtifactId + ":" + testControllerVersion.getCoreVersion());
@@ -758,7 +758,7 @@ final class SubsystemTestDelegate {
                 classLoaderBuilder.addParentFirstClassPattern("__redirected.*");
                 classLoaderBuilder.addParentFirstClassPattern("org.jboss.modules.*");
 
-                classLoaderBuilder.addMavenResourceURL("org.wildfly.legacy.test:wildfly-legacy-subsystem-" + testControllerVersion.getTestControllerVersion() + ":" + Version.LEGACY_TEST_CONTROLLER_VERSION);
+                classLoaderBuilder.addMavenResourceURL("org.wildfly.legacy.test:wildfly-legacy-subsystem-" + testControllerVersion.getTestControllerBaseLineVersion() + ":" + Version.LEGACY_TEST_CONTROLLER_VERSION);
             }
             URLClassLoader legacyCl = classLoaderBuilder.build();
 
