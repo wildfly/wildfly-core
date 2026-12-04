@@ -250,34 +250,37 @@ public abstract class ModelTestLegacyControllerKernelServicesProxy {
 
 
     public ImmutableManagementResourceRegistration getRootRegistration() {
-        //TODO - this might be a problem
-        throw new IllegalStateException("Can only be called for the main controller");
+        throw canOnlyBeCalledForMainController();
     }
 
 
     public TransformedOperation transformOperation(ModelVersion modelVersion, ModelNode operation)
             throws OperationFailedException {
-        throw new IllegalStateException("Can only be called for the main controller");
+        throw canOnlyBeCalledForMainController();
     }
 
     public TransformedOperation transformOperation(ModelVersion modelVersion, ModelNode operation,
                                                    TransformerOperationAttachment attachment) throws OperationFailedException {
-        throw new IllegalStateException("Can only be called for the main controller");
+        throw canOnlyBeCalledForMainController();
     }
 
 
     public ModelNode readTransformedModel(ModelVersion modelVersion) {
-        throw new IllegalStateException("Can only be called for the main controller");
+        throw canOnlyBeCalledForMainController();
     }
 
     public ModelNode readTransformedModel(ModelVersion modelVersion, boolean includeDefaults) {
-        throw new IllegalStateException("Can only be called for the main controller");
+        throw canOnlyBeCalledForMainController();
     }
 
 
     public ModelNode executeOperation(ModelVersion modelVersion, TransformedOperation op) {
-        throw new IllegalStateException("Can only be called for the main controller");
+        throw canOnlyBeCalledForMainController();
 
+    }
+
+    protected static IllegalStateException canOnlyBeCalledForMainController() {
+        return new IllegalStateException("Can only be called for the main controller");
     }
 
     protected void unwrapInvocationTargetRuntimeException(Exception e) {

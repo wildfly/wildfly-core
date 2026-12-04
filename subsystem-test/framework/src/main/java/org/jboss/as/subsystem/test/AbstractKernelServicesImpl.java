@@ -188,6 +188,11 @@ public abstract class AbstractKernelServicesImpl extends ModelTestKernelServices
         return readTransformedModel(modelVersion, true);
     }
 
+    @Override
+    public ModelNode readTransformedModel(ModelVersion modelVersion, Consumer<String> warningConsumer) {
+        return readTransformedModel(modelVersion, true, warningConsumer);
+    }
+
     ExtensionRegistry getExtensionRegistry() {
         return extensionRegistry;
     }
