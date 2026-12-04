@@ -42,25 +42,21 @@ public interface KernelServices extends ModelTestKernelServices<KernelServices> 
     /**
      * Transforms the model to the legacy subsystem model version, passing any transformation warnings to the consumer
      * @param modelVersion the target legacy subsystem model version
-     * @param warningConsumer consumer to receive transformation warnings
+     * @param warningConsumer consumer to receive transformation warnings. May be {@code null}
      * @return the transformed model
      * @throws IllegalStateException if this is not the test's main model controller
      */
-    default ModelNode readTransformedModel(ModelVersion modelVersion, Consumer<String> warningConsumer) {
-        return readTransformedModel(modelVersion, true, warningConsumer);
-    }
+    ModelNode readTransformedModel(ModelVersion modelVersion, Consumer<String> warningConsumer);
 
     /**
      * Transforms the model to the legacy subsystem model version, passing any transformation warnings to the consumer
      * @param modelVersion the target legacy subsystem model version
      * @param includeDefaults {@code true} if default values for undefined attributes should be included
-     * @param warningConsumer consumer to receive transformation warnings
+     * @param warningConsumer consumer to receive transformation warnings. May be {@code null}
      * @return the transformed model
      * @throws IllegalStateException if this is not the test's main model controller
      */
-    default ModelNode readTransformedModel(ModelVersion modelVersion, boolean includeDefaults, Consumer<String> warningConsumer) {
-        throw new UnsupportedOperationException();
-    }
+    ModelNode readTransformedModel(ModelVersion modelVersion, boolean includeDefaults, Consumer<String> warningConsumer);
 
     /**
      * Execute an operation in the  controller containg the passed in version of the subsystem.

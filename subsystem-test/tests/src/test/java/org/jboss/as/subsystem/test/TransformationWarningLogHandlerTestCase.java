@@ -24,16 +24,25 @@ import org.junit.Test;
 public class TransformationWarningLogHandlerTestCase {
 
     private static final Logger TARGET_LOGGER = Logger.getLogger("org.jboss.as.controller.transformer.testhost");
+    private static final Logger PARENT_LOGGER = Logger.getLogger("org.jboss.as.controller.transformer");
 
     @Test
     public void testBasicInterceptionAndCleaning() throws Exception {
+        Assert.assertFalse(TransformationWarningLogHandler.isAttached());
+        Assert.assertEquals(0, PARENT_LOGGER.getHandlers().length);
+
         List<String> warnings = new ArrayList<>();
-        try (AutoCloseable ignored = TransformationWarningLogHandler.attach(warnings::add)) {
+        try (TransformationWarningLogHandler.Registration ignored = TransformationWarningLogHandler.attach(warnings::add)) {
+            Assert.assertTrue(TransformationWarningLogHandler.isAttached());
+            Assert.assertEquals(1, PARENT_LOGGER.getHandlers().length);
+
             LogRecord record = new LogRecord(Level.WARNING, "Problems found: {1}");
             record.setParameters(new Object[]{"testhost", Collections.singleton("\t\tProblem message 1\n")});
             TARGET_LOGGER.log(record);
         }
 
+        Assert.assertFalse(TransformationWarningLogHandler.isAttached());
+        Assert.assertEquals(0, PARENT_LOGGER.getHandlers().length);
         Assert.assertEquals(1, warnings.size());
         Assert.assertEquals("Problem message 1", warnings.get(0));
 
@@ -47,19 +56,25 @@ public class TransformationWarningLogHandlerTestCase {
 
     @Test
     public void testNestedConsumers() throws Exception {
+        Assert.assertFalse(TransformationWarningLogHandler.isAttached());
         List<String> outerWarnings = new ArrayList<>();
         List<String> innerWarnings = new ArrayList<>();
 
-        try (AutoCloseable outer = TransformationWarningLogHandler.attach(outerWarnings::add)) {
+        try (TransformationWarningLogHandler.Registration outer = TransformationWarningLogHandler.attach(outerWarnings::add)) {
+            Assert.assertTrue(TransformationWarningLogHandler.isAttached());
             emitWarning("Outer warning 1");
 
-            try (AutoCloseable inner = TransformationWarningLogHandler.attach(innerWarnings::add)) {
+            try (TransformationWarningLogHandler.Registration inner = TransformationWarningLogHandler.attach(innerWarnings::add)) {
+                Assert.assertTrue(TransformationWarningLogHandler.isAttached());
                 emitWarning("Inner warning 1");
             }
 
+            Assert.assertTrue(TransformationWarningLogHandler.isAttached());
             emitWarning("Outer warning 2");
         }
 
+        Assert.assertFalse(TransformationWarningLogHandler.isAttached());
+        Assert.assertEquals(0, PARENT_LOGGER.getHandlers().length);
         Assert.assertEquals(2, outerWarnings.size());
         Assert.assertEquals("Outer warning 1", outerWarnings.get(0));
         Assert.assertEquals("Outer warning 2", outerWarnings.get(1));
@@ -69,9 +84,32 @@ public class TransformationWarningLogHandlerTestCase {
     }
 
     @Test
+    public void testIdempotentClose() {
+        Assert.assertFalse(TransformationWarningLogHandler.isAttached());
+        List<String> warnings = new ArrayList<>();
+        TransformationWarningLogHandler.Registration reg = TransformationWarningLogHandler.attach(warnings::add);
+        Assert.assertTrue(TransformationWarningLogHandler.isAttached());
+
+        reg.close();
+        Assert.assertFalse(TransformationWarningLogHandler.isAttached());
+        Assert.assertEquals(0, PARENT_LOGGER.getHandlers().length);
+
+        // Closing again should not throw and should not corrupt the active count
+        reg.close();
+        Assert.assertFalse(TransformationWarningLogHandler.isAttached());
+
+        // A new attachment should still work properly
+        try (TransformationWarningLogHandler.Registration reg2 = TransformationWarningLogHandler.attach(warnings::add)) {
+            Assert.assertTrue(TransformationWarningLogHandler.isAttached());
+        }
+        Assert.assertFalse(TransformationWarningLogHandler.isAttached());
+        Assert.assertEquals(0, PARENT_LOGGER.getHandlers().length);
+    }
+
+    @Test
     public void testDirectMessageInterception() throws Exception {
         List<String> warnings = new ArrayList<>();
-        try (AutoCloseable ignored = TransformationWarningLogHandler.attach(warnings::add)) {
+        try (TransformationWarningLogHandler.Registration ignored = TransformationWarningLogHandler.attach(warnings::add)) {
             LogRecord record = new LogRecord(Level.WARNING, "\t\tDirect warning message\n");
             TARGET_LOGGER.log(record);
         }
@@ -94,7 +132,7 @@ public class TransformationWarningLogHandlerTestCase {
                 try {
                     startLatch.await(5, TimeUnit.SECONDS);
                     List<String> captured = new ArrayList<>();
-                    try (AutoCloseable ignored = TransformationWarningLogHandler.attach(captured::add)) {
+                    try (TransformationWarningLogHandler.Registration ignored = TransformationWarningLogHandler.attach(captured::add)) {
                         for (int j = 0; j < messagesPerThread; j++) {
                             emitWarning("Thread-" + threadId + "-msg-" + j);
                         }
@@ -116,6 +154,8 @@ public class TransformationWarningLogHandlerTestCase {
         if (error.get() != null) {
             throw new AssertionError("Thread failure", error.get());
         }
+        Assert.assertFalse(TransformationWarningLogHandler.isAttached());
+        Assert.assertEquals(0, PARENT_LOGGER.getHandlers().length);
     }
 
     private static void emitWarning(String message) {

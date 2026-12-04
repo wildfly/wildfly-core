@@ -41,6 +41,11 @@ public class LegacyControllerKernelServicesProxy extends ModelTestLegacyControll
     }
 
     @Override
+    public ModelNode readTransformedModel(ModelVersion modelVersion, Consumer<String> warningConsumer) {
+        throw canOnlyBeCalledForMainController();
+    }
+
+    @Override
     public ModelNode readTransformedModel(ModelVersion modelVersion, boolean includeDefaults, Consumer<String> warningConsumer) {
         throw canOnlyBeCalledForMainController();
     }

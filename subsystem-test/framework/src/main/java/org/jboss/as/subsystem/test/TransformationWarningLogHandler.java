@@ -6,7 +6,6 @@
 package org.jboss.as.subsystem.test;
 
 import java.util.Objects;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import java.util.logging.Handler;
 import java.util.logging.LogRecord;
@@ -24,23 +23,41 @@ class TransformationWarningLogHandler extends Handler {
     // Strong reference to prevent the Logger from being garbage-collected
     private static final Logger TARGET_LOGGER = Logger.getLogger(TARGET_LOGGER_NAME);
     private static final TransformationWarningLogHandler INSTANCE = new TransformationWarningLogHandler();
-    private static final AtomicBoolean INSTALLED = new AtomicBoolean(false);
+    private static int activeRegistrations = 0;
 
     private static final ThreadLocal<Consumer<String>> CURRENT_CONSUMER = new ThreadLocal<>();
 
-    @FunctionalInterface
-    interface Registration extends AutoCloseable {
+    static class Registration implements AutoCloseable {
+        private final Consumer<String> previous;
+        private boolean closed;
+
+        private Registration(Consumer<String> previous) {
+            this.previous = previous;
+        }
+
         @Override
-        void close();
+        public void close() {
+            synchronized (INSTANCE) {
+                if (closed) {
+                    return;
+                }
+                closed = true;
+                try {
+                    if (previous != null) {
+                        CURRENT_CONSUMER.set(previous);
+                    } else {
+                        CURRENT_CONSUMER.remove();
+                    }
+                } finally {
+                    if (--activeRegistrations == 0) {
+                        TARGET_LOGGER.removeHandler(INSTANCE);
+                    }
+                }
+            }
+        }
     }
 
     private TransformationWarningLogHandler() {
-    }
-
-    private static void ensureInstalled() {
-        if (INSTALLED.compareAndSet(false, true)) {
-            TARGET_LOGGER.addHandler(INSTANCE);
-        }
     }
 
     /**
@@ -52,16 +69,21 @@ class TransformationWarningLogHandler extends Handler {
      */
     static Registration attach(Consumer<String> consumer) {
         Objects.requireNonNull(consumer, "consumer cannot be null");
-        ensureInstalled();
-        Consumer<String> previous = CURRENT_CONSUMER.get();
-        CURRENT_CONSUMER.set(consumer);
-        return () -> {
-            if (previous != null) {
-                CURRENT_CONSUMER.set(previous);
-            } else {
-                CURRENT_CONSUMER.remove();
+        synchronized (INSTANCE) {
+            if (activeRegistrations == 0) {
+                TARGET_LOGGER.addHandler(INSTANCE);
             }
-        };
+            activeRegistrations++;
+            Consumer<String> previous = CURRENT_CONSUMER.get();
+            CURRENT_CONSUMER.set(consumer);
+            return new Registration(previous);
+        }
+    }
+
+    static boolean isAttached() {
+        synchronized (INSTANCE) {
+            return activeRegistrations > 0;
+        }
     }
 
     @Override
