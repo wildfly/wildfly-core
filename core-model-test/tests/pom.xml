@@ -12,11 +12,15 @@
     <parent>
         <groupId>org.wildfly.core</groupId>
         <artifactId>wildfly-core-model-test</artifactId>
-        <version>35.0.0.Beta2-SNAPSHOT</version>
+        <version>35.0.0.Beta5-SNAPSHOT</version>
     </parent>
 
     <artifactId>wildfly-core-model-test-tests</artifactId>
     <name>WildFly: Core Model Tests</name>
+
+    <properties>
+        <central.skipPublishing>true</central.skipPublishing>
+    </properties>
 
     <dependencyManagement>
         <dependencies>
