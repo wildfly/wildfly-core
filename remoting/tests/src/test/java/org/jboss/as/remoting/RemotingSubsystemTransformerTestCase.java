@@ -8,6 +8,7 @@ import static org.jboss.as.model.test.ModelTestControllerVersion.EAP_7_4_0;
 import static org.jboss.as.model.test.ModelTestControllerVersion.EAP_8_0_0;
 import static org.jboss.as.model.test.ModelTestControllerVersion.EAP_8_1_0;
 import static org.jboss.as.model.test.ModelTestControllerVersion.WILDFLY_41_0_0;
+import static org.jboss.as.model.test.ModelTestControllerVersion.WILDFLY_42_0_0;
 import static org.jboss.as.remoting.RemotingSubsystemTestUtil.DEFAULT_ADDITIONAL_INITIALIZATION;
 import static org.junit.Assert.assertTrue;
 
@@ -39,7 +40,7 @@ public class RemotingSubsystemTransformerTestCase extends AbstractSubsystemTest 
 
     @Parameters
     public static Iterable<ModelTestControllerVersion> parameters() {
-        return EnumSet.of(EAP_8_1_0, EAP_8_0_0, EAP_7_4_0, WILDFLY_41_0_0);
+        return EnumSet.of(EAP_8_1_0, EAP_8_0_0, EAP_7_4_0, WILDFLY_41_0_0, WILDFLY_42_0_0);
     }
 
     private final ModelTestControllerVersion controller;
@@ -70,6 +71,8 @@ public class RemotingSubsystemTransformerTestCase extends AbstractSubsystemTest 
                 return EAP_8_1_0.getSubsystemModelVersion(getMainSubsystemName());
             case WILDFLY_41_0_0:
                 return WILDFLY_41_0_0.getSubsystemModelVersion(getMainSubsystemName());
+            case WILDFLY_42_0_0:
+                return WILDFLY_42_0_0.getSubsystemModelVersion(getMainSubsystemName());
             default:
                 throw new IllegalArgumentException();
         }
@@ -81,6 +84,7 @@ public class RemotingSubsystemTransformerTestCase extends AbstractSubsystemTest 
             case EAP_8_0_0:
             case EAP_8_1_0:
             case WILDFLY_41_0_0:
+            case WILDFLY_42_0_0:
                 return new String[]{
                         formatSubsystemArtifact(),
                 };

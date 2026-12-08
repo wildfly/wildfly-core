@@ -95,8 +95,16 @@ class RealmParser {
                     .build();
 
     private final PersistentResourceXMLDescription tokenRealmParser = builder(PathElement.pathElement(ElytronDescriptionConstants.TOKEN_REALM))
+            .addAttribute(TokenRealmDefinition.PRINCIPAL_CLAIM)
+            .addAttribute(TokenRealmDefinition.JwtValidatorAttributes.JWT_VALIDATOR)
+            .addAttribute(TokenRealmDefinition.OAuth2IntrospectionValidatorAttributes.OAUTH2_INTROSPECTION_VALIDATOR)
+            .build();
+
+    private final PersistentResourceXMLDescription tokenRealmParser_19_0_community =
+        builder(PathElement.pathElement(ElytronDescriptionConstants.TOKEN_REALM))
             .addAttributes(TokenRealmDefinition.ATTRIBUTES)
             .build();
+
     private final PersistentResourceXMLDescription cachingRealmParser =
             cachingRealmAttributes(builder(PathElement.pathElement(ElytronDescriptionConstants.CACHING_REALM)))
                     .build();
@@ -277,7 +285,7 @@ class RealmParser {
             .addChild(propertiesRealmParser_19_0_community)
             .addChild(ldapRealmParser_19_0_community)
             .addChild(filesystemRealmParser_19_0_community)
-            .addChild(tokenRealmParser)
+            .addChild(tokenRealmParser_19_0_community)
             .addChild(cachingRealmParser_19_0_community)
             .addChild(distributedRealmParser_19_0_community)
             .addChild(failoverRealmParser_19_0_community)

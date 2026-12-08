@@ -11,6 +11,7 @@ import static org.jboss.as.model.test.ModelTestControllerVersion.EAP_8_0_0;
 import static org.jboss.as.model.test.ModelTestControllerVersion.EAP_8_1_0;
 import static org.jboss.as.model.test.ModelTestControllerVersion.WILDFLY_31_0_0;
 import static org.jboss.as.model.test.ModelTestControllerVersion.WILDFLY_41_0_0;
+import static org.jboss.as.model.test.ModelTestControllerVersion.WILDFLY_42_0_0;
 import static org.junit.Assert.assertTrue;
 import static org.wildfly.extension.elytron.ElytronDescriptionConstants.TRUST_MANAGER;
 
@@ -28,6 +29,7 @@ import org.jboss.as.model.test.ModelTestUtils;
 import org.jboss.as.subsystem.test.AdditionalInitialization;
 import org.jboss.as.subsystem.test.KernelServices;
 import org.jboss.as.subsystem.test.KernelServicesBuilder;
+import org.jboss.as.version.Stability;
 import org.jboss.dmr.ModelNode;
 import org.junit.Assert;
 import org.junit.Test;
@@ -43,7 +45,7 @@ public class SubsystemTransformerTestCase extends AbstractElytronSubsystemBaseTe
     private static final PathAddress SUBSYSTEM_ADDRESS = PathAddress.pathAddress(ModelDescriptionConstants.SUBSYSTEM, ElytronExtension.SUBSYSTEM_NAME);
 
     public SubsystemTransformerTestCase() {
-        super(ElytronExtension.SUBSYSTEM_NAME, new ElytronExtension());
+        super(ElytronExtension.SUBSYSTEM_NAME, new ElytronExtension(), Stability.COMMUNITY);
     }
 
     @Override
@@ -131,6 +133,11 @@ public class SubsystemTransformerTestCase extends AbstractElytronSubsystemBaseTe
         testTransformation(WILDFLY_41_0_0);
     }
 
+    @Test
+    public void testTransformerWFLY42() throws Exception {
+        testTransformation(WILDFLY_42_0_0);
+    }
+
     private KernelServices buildKernelServices(String xml, ModelTestControllerVersion controllerVersion, ModelVersion version, String... mavenResourceURLs) throws Exception {
         AdditionalInitialization additionalInitialization = AdditionalInitialization.fromModelTestControllerVersion(controllerVersion);
 
@@ -170,10 +177,14 @@ public class SubsystemTransformerTestCase extends AbstractElytronSubsystemBaseTe
     }
 
     private void testRejectingTransformers(ModelTestControllerVersion controllerVersion, final String subsystemXmlFile, final FailedOperationTransformationConfig config) throws Exception {
+        testRejectingTransformers(controllerVersion, controllerVersion.getStability(), subsystemXmlFile, config);
+    }
+
+    private void testRejectingTransformers(ModelTestControllerVersion controllerVersion, Stability stability, final String subsystemXmlFile, final FailedOperationTransformationConfig config) throws Exception {
         ModelVersion elytronVersion = controllerVersion.getSubsystemModelVersion(getMainSubsystemName());
 
         //Boot up empty controllers with the resources needed for the ops coming from the xml to work
-        KernelServicesBuilder builder = createKernelServicesBuilder(AdditionalInitialization.withCapabilities(controllerVersion.getStability(),
+        KernelServicesBuilder builder = createKernelServicesBuilder(AdditionalInitialization.withCapabilities(stability,
                         RuntimeCapability.buildDynamicCapabilityName(Capabilities.DATA_SOURCE_CAPABILITY_NAME, "ExampleDS")
         ));
         builder.createLegacyKernelServicesBuilder(AdditionalInitialization.MANAGEMENT, controllerVersion, elytronVersion)

@@ -16,6 +16,8 @@ import static org.jboss.as.server.controller.resources.DeploymentAttributes.OWNE
 import static org.jboss.as.server.controller.resources.DeploymentAttributes.PERSISTENT;
 import static org.jboss.as.server.deployment.DeploymentHandlerUtils.getContents;
 import static org.jboss.as.server.deployment.DeploymentHandlerUtils.getInputStream;
+
+import org.jboss.as.controller.operations.validation.DeploymentSourceValidator;
 import static org.jboss.msc.service.ServiceController.Mode.REMOVE;
 
 import java.io.IOException;
@@ -161,7 +163,7 @@ public class DeploymentHandlerUtil {
                             @Override
                             public void handleResult(OperationContext.ResultAction resultAction, OperationContext context, ModelNode operation) {
                                 if(resultAction == OperationContext.ResultAction.ROLLBACK) {
-                                    if (context.hasFailureDescription()) {
+                                    if (hasDefinedFailureDescription(context)) {
                                         ServerLogger.ROOT_LOGGER.deploymentRolledBack(deploymentUnitName, getFormattedFailureDescription(context));
                                     } else {
                                         ServerLogger.ROOT_LOGGER.deploymentRolledBackWithNoMessage(deploymentUnitName);
@@ -255,7 +257,7 @@ public class DeploymentHandlerUtil {
                                 @Override
                                 public void handleResult(OperationContext.ResultAction resultAction, OperationContext context, ModelNode operation) {
                                     if (resultAction == OperationContext.ResultAction.ROLLBACK) {
-                                        if (context.hasFailureDescription()) {
+                                        if (hasDefinedFailureDescription(context)) {
                                             ServerLogger.ROOT_LOGGER.redeployRolledBack(deploymentUnitName, getFormattedFailureDescription(context));
                                             logged.set(true);
                                         } else {
@@ -275,7 +277,7 @@ public class DeploymentHandlerUtil {
                         public void handleRollback(OperationContext context, ModelNode operation) {
                             doDeploy(context, deploymentUnitName, managementName, deployment, registration, mutableRegistration, contents);
                             if (!logged.get()) {
-                                if (context.hasFailureDescription()) {
+                                if (hasDefinedFailureDescription(context)) {
                                     ServerLogger.ROOT_LOGGER.undeploymentRolledBack(deploymentUnitName, context.getFailureDescription().asString());
                                 } else {
                                     ServerLogger.ROOT_LOGGER.undeploymentRolledBackWithNoMessage(deploymentUnitName);
@@ -334,7 +336,7 @@ public class DeploymentHandlerUtil {
                                 final DeploymentHandlerUtil.ContentItem[] contents = getContents(originalDeployment.require(CONTENT));
                                 doDeploy(context, runtimeName, managementName, deployment, registration, mutableRegistration, contents);
 
-                                if (context.hasFailureDescription()) {
+                                if (hasDefinedFailureDescription(context)) {
                                     ServerLogger.ROOT_LOGGER.replaceRolledBack(replacedDeploymentUnitName, deploymentUnitName, getFormattedFailureDescription(context));
                                 } else {
                                     ServerLogger.ROOT_LOGGER.replaceRolledBackWithNoMessage(replacedDeploymentUnitName, deploymentUnitName);
@@ -388,7 +390,7 @@ public class DeploymentHandlerUtil {
                                 final DeploymentHandlerUtil.ContentItem[] contents = getContents(model.require(CONTENT));
                                 doDeploy(context, runtimeName, managementName, deployment, registration, mutableRegistration, contents);
 
-                                if (context.hasFailureDescription()) {
+                                if (hasDefinedFailureDescription(context)) {
                                     ServerLogger.ROOT_LOGGER.undeploymentRolledBack(runtimeName, getFormattedFailureDescription(context));
                                 } else {
                                     ServerLogger.ROOT_LOGGER.undeploymentRolledBackWithNoMessage(runtimeName);
@@ -416,7 +418,8 @@ public class DeploymentHandlerUtil {
     }
 
     static Path getExplodedDeploymentRoot(ServerEnvironment serverEnvironment, String deploymentManagementName) {
-        return Paths.get(serverEnvironment.getServerDataDir().getAbsolutePath()).resolve(MANAGED_CONTENT).resolve(deploymentManagementName);
+        Path managedContent = Paths.get(serverEnvironment.getServerDataDir().getAbsolutePath()).resolve(MANAGED_CONTENT);
+        return resolveSecurely(managedContent, deploymentManagementName);
     }
 
     @SuppressWarnings("deprecation")
@@ -426,7 +429,7 @@ public class DeploymentHandlerUtil {
     }
 
     @SuppressWarnings("deprecation")
-    static InputStream transformDeploymentBytes(OperationContext context, ModelNode contentItemNode, String name, InputStream in, DeploymentTransformer deploymentTransformer) throws IOException, OperationFailedException {
+    static InputStream transformDeploymentBytes(OperationContext context, ModelNode contentItemNode, String name, InputStream in, DeploymentTransformer deploymentTransformer, DeploymentSourceValidator deploymentSourceValidator) throws IOException, OperationFailedException {
         InputStream result = in;
         if (deploymentTransformer != null) {
             try {
@@ -440,13 +443,18 @@ public class DeploymentHandlerUtil {
                         t.getCause().getCause() instanceof IOException &&
                         t.getCause().getCause().getMessage().contains("during transformation. Error code 3")) {
                     ServerLogger.ROOT_LOGGER.tracef(t, "Ignoring transformation error and using original archive %s", name);
-                    result = getInputStream(context, contentItemNode);
+                    result = getInputStream(context, contentItemNode, deploymentSourceValidator);
                 } else {
                     throw t;
                 }
             }
         }
         return result;
+    }
+
+    // OperationContext.hasFailureDescription() is also true for an undefined failure description, e.g. one created by getFailureDescription()
+    static boolean hasDefinedFailureDescription(OperationContext context) {
+        return context.hasFailureDescription() && context.getFailureDescription().isDefined();
     }
 
     private static String getFormattedFailureDescription(OperationContext context) {
@@ -490,5 +498,33 @@ public class DeploymentHandlerUtil {
             context.attach(ANNOTATION_INDEX_SUPPORT, result);
         }
         return result;
+    }
+
+    /**
+     * Resolve a path from the rootPath checking that it doesn't go out of the rootPath.
+     * @param rootPath the starting point for resolution.
+     * @param path the path we want to resolve.
+     * @return the resolved path.
+     * @throws IllegalArgumentException if the resolved path is out of the rootPath or if the resolution failed.
+     */
+    private static Path resolveSecurely(Path rootPath, String path) {
+        Path resolvedPath;
+        if (path == null || path.isEmpty()) {
+            resolvedPath = rootPath.normalize();
+        } else {
+            String relativePath = removeSuperfluousSlashes(path);
+            resolvedPath = rootPath.resolve(relativePath).normalize();
+        }
+        if (!resolvedPath.startsWith(rootPath)) {
+            throw ServerLogger.ROOT_LOGGER.illegalPathTraversalInDeploymentName(path);
+        }
+        return resolvedPath;
+    }
+
+    private static String removeSuperfluousSlashes(String path) {
+        if (path.startsWith("/")) {
+            return removeSuperfluousSlashes(path.substring(1));
+        }
+        return path;
     }
 }

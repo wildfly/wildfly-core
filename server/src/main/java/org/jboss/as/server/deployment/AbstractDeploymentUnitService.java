@@ -25,6 +25,7 @@ import org.jboss.msc.service.StabilityMonitor;
 import org.jboss.msc.service.StartContext;
 import org.jboss.msc.service.StartException;
 import org.jboss.msc.service.StopContext;
+import org.wildfly.service.ServiceInstaller;
 
 /**
  * Abstract service responsible for managing the life-cycle of a {@link DeploymentUnit}.
@@ -41,7 +42,9 @@ public abstract class AbstractDeploymentUnitService implements Service<Deploymen
     final CapabilityServiceSupport capabilityServiceSupport;
     private final Consumer<DeploymentUnit> deploymentUnitConsumer;
     protected final String name;
+    // TODO Remove this after WF migrates to Attachments.DEPLOYMENT_UNIT_PHASE_SERVICE_INSTALLER_TRANSFORMER
     private volatile UnaryOperator<ServiceTarget> serviceTargetTransformer = null;
+    private volatile UnaryOperator<ServiceInstaller> serviceInstallerTransformer = null;
     private volatile DeploymentUnit deploymentUnit;
     private volatile StabilityMonitor monitor;
 
@@ -68,47 +71,60 @@ public abstract class AbstractDeploymentUnitService implements Service<Deploymen
             ServerLogger.DEPLOYMENT_LOGGER.startingSubDeployment(name);
         }
 
-        Consumer<StartContext> installer = new Consumer<>() {
+        DeploymentUnit unit = this.deploymentUnit;
+        Set<AttachmentKey<?>> initialKeys = this.getDeploymentUnitAttachmentKeys();
+        initialKeys.add(Attachments.DEPLOYMENT_UNIT_PHASE_SERVICE_INSTALLER_TRANSFORMER);
+        initialKeys.add(Attachments.DEPLOYMENT_UNIT_PHASE_SERVICE_TARGET_TRANSFORMER);
+        Runnable detach = new Runnable() {
             @Override
-            public void accept(StartContext context) {
+            public void run() {
+                // Cleanup any deployment unit attachments that were not properly removed during DUP undeploy
+                for (AttachmentKey<?> key : ((SimpleAttachable) unit).attachmentKeys()) {
+                    if (!initialKeys.contains(key)) {
+                        unit.removeAttachment(key);
+                    }
+                }
+            }
+        };
+        ServiceInstaller installer = new ServiceInstaller() {
+            @Override
+            public ServiceController<?> install(ServiceTarget target) {
                 ServiceName serviceName = AbstractDeploymentUnitService.this.deploymentUnit.getServiceName().append(FIRST_PHASE_NAME);
-                DeploymentUnitPhaseService<?> phaseService = DeploymentUnitPhaseService.create(AbstractDeploymentUnitService.this.deploymentUnit, Phase.values()[0]);
-                context.getChildTarget().addService(serviceName, phaseService)
+                DeploymentUnitPhaseService<?> phaseService = DeploymentUnitPhaseService.initial(unit, detach);
+                return target.addService(serviceName, phaseService)
                         .addDependency(Services.JBOSS_DEPLOYMENT_CHAINS, DeployerChains.class, phaseService.getDeployerChainsInjector())
                         .install();
             }
         };
 
         // If a transformer was previously attached, reattach to the new deployment unit instance and transform the ServiceTarget for the initial phase using that transformer
-        if (this.serviceTargetTransformer != null) {
+        if (this.serviceInstallerTransformer != null) {
+            this.deploymentUnit.putAttachment(Attachments.DEPLOYMENT_UNIT_PHASE_SERVICE_INSTALLER_TRANSFORMER, this.serviceInstallerTransformer);
+            this.serviceInstallerTransformer.apply(installer).install(context.getChildTarget());
+        } else if (this.serviceTargetTransformer != null) {
+            // TODO Remove this after WF migrates to Attachments.DEPLOYMENT_UNIT_PHASE_SERVICE_INSTALLER_TRANSFORMER
             this.deploymentUnit.putAttachment(Attachments.DEPLOYMENT_UNIT_PHASE_SERVICE_TARGET_TRANSFORMER, this.serviceTargetTransformer);
-            Set<AttachmentKey<?>> initialAttachmentKeys = this.getDeploymentUnitAttachmentKeys();
-            Runnable uninstaller = new Runnable() {
+            ServiceName installerServiceName = this.deploymentUnit.getServiceName().append("installer");
+            new ServiceInstaller() {
                 @Override
-                public void run() {
-                    // Cleanup any deployment unit attachments that were not properly removed during DUP undeploy
-                    for (AttachmentKey<?> key : AbstractDeploymentUnitService.this.getDeploymentUnitAttachmentKeys()) {
-                        if (!initialAttachmentKeys.contains(key)) {
-                            AbstractDeploymentUnitService.this.deploymentUnit.removeAttachment(key);
+                public ServiceController<?> install(ServiceTarget target) {
+                    ServiceBuilder<?> builder = target.addService();
+                    builder.provides(installerServiceName);
+                    builder.setInstance(new org.jboss.msc.Service() {
+                        @Override
+                        public void start(StartContext context) {
+                            installer.install(context.getChildTarget());
                         }
-                    }
-                }
-            };
-            ServiceBuilder<?> builder = this.serviceTargetTransformer.apply(target).addService();
-            builder.provides(this.deploymentUnit.getServiceName().append("installer"));
-            builder.setInstance(new org.jboss.msc.Service() {
-                @Override
-                public void start(StartContext context) throws StartException {
-                    installer.accept(context);
-                }
 
-                @Override
-                public void stop(StopContext context) {
-                    uninstaller.run();
+                        @Override
+                        public void stop(StopContext context) {
+                        }
+                    });
+                    return builder.install();
                 }
-            }).install();
+            }.install(this.serviceTargetTransformer.apply(context.getChildTarget()));
         } else {
-            installer.accept(context);
+            installer.install(context.getChildTarget());
         }
         deploymentUnitConsumer.accept(deploymentUnit);
     }
@@ -131,8 +147,10 @@ public abstract class AbstractDeploymentUnitService implements Service<Deploymen
         } else {
             ServerLogger.DEPLOYMENT_LOGGER.stoppedSubDeployment(name, (int) (context.getElapsedTime() / 1000000L));
         }
-        // Retain any attached builder across restarts
+        // TODO Remove this after WF migrates to Attachments.DEPLOYMENT_UNIT_PHASE_SERVICE_INSTALLER_TRANSFORMER
         this.serviceTargetTransformer = this.deploymentUnit.getAttachment(Attachments.DEPLOYMENT_UNIT_PHASE_SERVICE_TARGET_TRANSFORMER);
+        // Retain any attached transformer across restarts
+        this.serviceInstallerTransformer = this.deploymentUnit.getAttachment(Attachments.DEPLOYMENT_UNIT_PHASE_SERVICE_INSTALLER_TRANSFORMER);
         //clear up all attachments
         for (AttachmentKey<?> key : this.getDeploymentUnitAttachmentKeys()) {
             deploymentUnit.removeAttachment(key);
