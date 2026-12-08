@@ -108,9 +108,7 @@
         <module name="jakarta.xml.ws.api" optional="true"/>
         <module name="org.jboss.ws.spi" optional="true"/>
         <module name="org.apache.sshd"/>
-        <module name="com.fasterxml.jackson.core.jackson-core" optional="true"/>
-        <module name="com.fasterxml.jackson.core.jackson-annotations" optional="true"/>
-        <module name="com.fasterxml.jackson.core.jackson-databind" optional="true"/>
+        <module name="org.wildfly.security.elytron-jackson"/>
         <module name="org.jboss.resteasy.resteasy-jaxrs" optional="true"/>
         <!--
         This is only exported because some of the ElytronXmlParser methods throw an exception in this module. If other
