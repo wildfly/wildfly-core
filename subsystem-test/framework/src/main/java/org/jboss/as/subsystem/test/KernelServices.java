@@ -5,6 +5,8 @@
 
 package org.jboss.as.subsystem.test;
 
+import java.util.function.Consumer;
+
 import org.jboss.as.controller.ModelVersion;
 import org.jboss.as.controller.transform.OperationTransformer.TransformedOperation;
 import org.jboss.as.model.test.ModelTestKernelServices;
@@ -36,6 +38,25 @@ public interface KernelServices extends ModelTestKernelServices<KernelServices> 
      * @throws IllegalStateException if this is not the test's main model controller
      */
     ModelNode readTransformedModel(ModelVersion modelVersion, boolean includeDefaults);
+
+    /**
+     * Transforms the model to the legacy subsystem model version, passing any transformation warnings to the consumer
+     * @param modelVersion the target legacy subsystem model version
+     * @param warningConsumer consumer to receive transformation warnings. May be {@code null}
+     * @return the transformed model
+     * @throws IllegalStateException if this is not the test's main model controller
+     */
+    ModelNode readTransformedModel(ModelVersion modelVersion, Consumer<String> warningConsumer);
+
+    /**
+     * Transforms the model to the legacy subsystem model version, passing any transformation warnings to the consumer
+     * @param modelVersion the target legacy subsystem model version
+     * @param includeDefaults {@code true} if default values for undefined attributes should be included
+     * @param warningConsumer consumer to receive transformation warnings. May be {@code null}
+     * @return the transformed model
+     * @throws IllegalStateException if this is not the test's main model controller
+     */
+    ModelNode readTransformedModel(ModelVersion modelVersion, boolean includeDefaults, Consumer<String> warningConsumer);
 
     /**
      * Execute an operation in the  controller containg the passed in version of the subsystem.
