@@ -380,7 +380,7 @@ public abstract class AbstractCollectionOperationsTestCase extends AbstractContr
 
         op.get("index").set(-1);
         failure = executeCheckForFailure(op);
-        Assert.assertTrue(failure.toString(), failure.get("failure-description").asString().contains("WFLYCTL0545"));
+        Assert.assertTrue(failure.toString(), failure.get("failure-description").asString().contains("WFLYCTL0117"));
 
         List<String> list = StringListAttributeDefinition.unwrapValue(ExpressionResolver.TEST_RESOLVER, runtimeListAttributeValue);
         Assert.assertEquals(1, list.size());
