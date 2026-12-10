@@ -23,6 +23,7 @@
         <module name="org.wildfly.client.config" export="true"/>
         <!-- The artifacts in these dependencies were previously exported by this module. -->
         <module name="org.wildfly.security.elytron-base" services="export" export="true"/>
+        <module name="org.wildfly.security.elytron-realm-token" export="true"/>
         <module name="org.wildfly.security.jakarta.authentication" export="true"/>
         <module name="org.wildfly.security.jakarta.authorization" export="true"/>
     </dependencies>
