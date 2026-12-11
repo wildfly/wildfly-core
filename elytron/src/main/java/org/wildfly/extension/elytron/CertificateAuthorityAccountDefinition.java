@@ -248,10 +248,6 @@ class CertificateAuthorityAccountDefinition extends SimpleResourceDefinition {
             final String externalAccountBindingKeyId = externalAccountBinding.isDefined()
                     ? EXTERNAL_ACCOUNT_BINDING_KEY_IDENTIFIER.resolveModelAttribute(context, externalAccountBinding).asString()
                     : null;
-            ExceptionSupplier<CredentialSource, Exception> credentialSourceSupplier = null;
-            if (CREDENTIAL_REFERENCE.resolveModelAttribute(context, operation).isDefined()) {
-                credentialSourceSupplier = CredentialReference.getCredentialSourceSupplier(context, CREDENTIAL_REFERENCE, operation, null);
-            }
             final List<ModelNode> contactUrls = CONTACT_URLS.resolveModelAttribute(context, model).asListOrEmpty();
             final List<String> contactUrlsList = new ArrayList<>(contactUrls.size());
             for (ModelNode contactUrl : contactUrls) {
@@ -264,14 +260,16 @@ class CertificateAuthorityAccountDefinition extends SimpleResourceDefinition {
             RuntimeCapability<Void> certificateAuthorityAccountRuntimeCapability = CERTIFICATE_AUTHORITY_ACCOUNT_RUNTIME_CAPABILITY.fromBaseCapability(context.getCurrentAddressValue());
             ServiceName acmeAccountServiceName = certificateAuthorityAccountRuntimeCapability.getCapabilityServiceName(AcmeAccount.class);
             ServiceBuilder<AcmeAccount> acmeAccountServiceBuilder = serviceTarget.addService(acmeAccountServiceName, acmeAccountService).setInitialMode(ServiceController.Mode.ACTIVE);
+            // The credential sources are obtained from the model as populateModel may have replaced any clear-text with a generated alias.
+            ExceptionSupplier<CredentialSource, Exception> credentialSourceSupplier = null;
+            if (CREDENTIAL_REFERENCE.resolveModelAttribute(context, model).isDefined()) {
+                credentialSourceSupplier = CredentialReference.getCredentialSourceSupplier(context, CREDENTIAL_REFERENCE, model, acmeAccountServiceBuilder);
+            }
             acmeAccountService.getCredentialSourceSupplierInjector().inject(credentialSourceSupplier);
             ExceptionSupplier<CredentialSource, Exception> externalAccountBindingCredentialSourceSupplier = null;
             if (externalAccountBinding.isDefined()) {
-                ModelNode externalAccountBindingOperation = operation.hasDefined(ElytronDescriptionConstants.EXTERNAL_ACCOUNT_BINDING)
-                        ? operation.get(ElytronDescriptionConstants.EXTERNAL_ACCOUNT_BINDING)
-                        : model.get(ElytronDescriptionConstants.EXTERNAL_ACCOUNT_BINDING);
                 externalAccountBindingCredentialSourceSupplier = CredentialReference.getCredentialSourceSupplier(context,
-                        EXTERNAL_ACCOUNT_BINDING_CREDENTIAL_REFERENCE, externalAccountBindingOperation, acmeAccountServiceBuilder,
+                        EXTERNAL_ACCOUNT_BINDING_CREDENTIAL_REFERENCE, externalAccountBinding, acmeAccountServiceBuilder,
                         EXTERNAL_ACCOUNT_BINDING_CREDENTIAL_REFERENCE_QUALIFIER);
             }
             acmeAccountService.getExternalAccountBindingCredentialSourceSupplierInjector().inject(externalAccountBindingCredentialSourceSupplier);

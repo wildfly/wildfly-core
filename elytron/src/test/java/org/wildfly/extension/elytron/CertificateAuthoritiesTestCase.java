@@ -48,6 +48,10 @@ import org.junit.BeforeClass;
 import org.junit.Test;
 import org.mockserver.integration.ClientAndServer;
 import org.wildfly.security.WildFlyElytronProvider;
+import org.wildfly.security.credential.PasswordCredential;
+import org.wildfly.security.credential.store.CredentialStore;
+import org.wildfly.security.credential.store.CredentialStoreException;
+import org.wildfly.security.password.interfaces.ClearPassword;
 import org.wildfly.security.x500.cert.acme.AcmeAccount;
 import org.wildfly.security.x500.cert.acme.CertificateAuthority;
 
@@ -236,6 +240,65 @@ public class CertificateAuthoritiesTestCase extends AbstractSubsystemTest {
         } finally {
             removeCertificateAuthorityAccount();
             removeKeyStore(ACCOUNTS_KEYSTORE_NAME);
+        }
+    }
+
+    @Test
+    public void testAddCertificateAuthorityAccountWithExternalAccountBindingStoreAndClearText() throws Exception {
+        addKeyStore(ACCOUNTS_KEYSTORE_NAME);
+        String generatedAlias = null;
+        try {
+            ModelNode operation = createAddCertificateAuthorityAccountOperation("alias");
+            operation.get(ElytronDescriptionConstants.EXTERNAL_ACCOUNT_BINDING).get(ElytronDescriptionConstants.KEY_IDENTIFIER).set(EXTERNAL_ACCOUNT_BINDING_KEY_ID);
+            ModelNode operationCredentialReference = operation.get(ElytronDescriptionConstants.EXTERNAL_ACCOUNT_BINDING).get(CredentialReference.CREDENTIAL_REFERENCE);
+            operationCredentialReference.get(CredentialReference.STORE).set("test");
+            operationCredentialReference.get(CredentialReference.CLEAR_TEXT).set(EXTERNAL_ACCOUNT_BINDING_HMAC_KEY);
+            assertSuccess(services.executeOperation(operation));
+
+            // The persisted model must reference a generated alias and no longer contain the clear-text.
+            ModelNode credentialReference = readResourceNode().get(ElytronDescriptionConstants.EXTERNAL_ACCOUNT_BINDING)
+                    .get(CredentialReference.CREDENTIAL_REFERENCE);
+            assertEquals("test", credentialReference.get(CredentialReference.STORE).asString());
+            assertTrue(credentialReference.hasDefined(CredentialReference.ALIAS));
+            assertFalse(credentialReference.hasDefined(CredentialReference.CLEAR_TEXT));
+            generatedAlias = credentialReference.get(CredentialReference.ALIAS).asString();
+
+            // The secret must have been written to the credential store under the alias the model references.
+            assertEquals(EXTERNAL_ACCOUNT_BINDING_HMAC_KEY, readSecret("test", generatedAlias));
+            assertNotNull(getAcmeAccount());
+        } finally {
+            removeCertificateAuthorityAccount();
+            removeKeyStore(ACCOUNTS_KEYSTORE_NAME);
+            removeSecret("test", generatedAlias);
+        }
+    }
+
+    @Test
+    public void testAddCertificateAuthorityAccountWithCredentialReferenceStoreAndClearText() throws Exception {
+        addKeyStore(ACCOUNTS_KEYSTORE_NAME);
+        String generatedAlias = null;
+        try {
+            ModelNode operation = createAddCertificateAuthorityAccountOperation("alias");
+            ModelNode operationCredentialReference = operation.get(CredentialReference.CREDENTIAL_REFERENCE);
+            operationCredentialReference.get(CredentialReference.STORE).set("test");
+            operationCredentialReference.get(CredentialReference.CLEAR_TEXT).set(KEYSTORE_PASSWORD);
+            assertSuccess(services.executeOperation(operation));
+
+            // The persisted model must reference a generated alias and no longer contain the clear-text.
+            ModelNode credentialReference = readResourceNode().get(CredentialReference.CREDENTIAL_REFERENCE);
+            assertEquals("test", credentialReference.get(CredentialReference.STORE).asString());
+            assertTrue(credentialReference.hasDefined(CredentialReference.ALIAS));
+            assertFalse(credentialReference.hasDefined(CredentialReference.CLEAR_TEXT));
+            generatedAlias = credentialReference.get(CredentialReference.ALIAS).asString();
+
+            // The secret must have been written to the credential store under the alias the model references,
+            // and only under that alias.
+            assertEquals(KEYSTORE_PASSWORD, readSecret("test", generatedAlias));
+            assertNotNull(getAcmeAccount());
+        } finally {
+            removeCertificateAuthorityAccount();
+            removeKeyStore(ACCOUNTS_KEYSTORE_NAME);
+            removeSecret("test", generatedAlias);
         }
     }
 
@@ -744,6 +807,25 @@ public class CertificateAuthoritiesTestCase extends AbstractSubsystemTest {
         operation.get(ClientConstants.OP).set(ClientConstants.READ_RESOURCE_OPERATION);
         ModelNode result = assertSuccess(services.executeOperation(operation)).get(ClientConstants.RESULT);
         assertEquals(certificateAuthorityName, result.get(ElytronDescriptionConstants.CERTIFICATE_AUTHORITY).asString());
+    }
+
+    private CredentialStore getCredentialStore(String storeName) {
+        ServiceName serviceName = Capabilities.CREDENTIAL_STORE_RUNTIME_CAPABILITY.getCapabilityServiceName(storeName);
+        return (CredentialStore) services.getContainer().getService(serviceName).getValue();
+    }
+
+    private String readSecret(String storeName, String alias) throws CredentialStoreException {
+        PasswordCredential credential = getCredentialStore(storeName).retrieve(alias, PasswordCredential.class);
+        assertNotNull("No secret found in credential store '" + storeName + "' for alias '" + alias + "'", credential);
+        return new String(credential.getPassword(ClearPassword.class).getPassword());
+    }
+
+    private void removeSecret(String storeName, String alias) throws CredentialStoreException {
+        if (alias != null) {
+            CredentialStore credentialStore = getCredentialStore(storeName);
+            credentialStore.remove(alias, PasswordCredential.class);
+            credentialStore.flush();
+        }
     }
 
     private AcmeAccount getAcmeAccount() {
