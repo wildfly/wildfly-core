@@ -739,6 +739,7 @@ class SSLDefinitions {
                     private volatile ModelNode multipleCrlsNode;
                     private volatile boolean hasRevocation;
                     private volatile boolean acceptOcspStapling;
+                    private volatile Stability stability;
                     // Revocation fields
                     private volatile boolean softFail;
                     private volatile boolean onlyLeafCert;
@@ -758,6 +759,7 @@ class SSLDefinitions {
                         providerLoader = providersDefinition.resolveModelAttribute(context, model).asStringOrNull();
                         keyStoreName = keystoreDefinition.resolveModelAttribute(context, model).asStringOrNull();
                         aliasFilter = ALIAS_FILTER.resolveModelAttribute(context, model).asStringOrNull();
+                        stability = context.getStability();
                         acceptOcspStapling = ACCEPT_OCSP_STAPLING.resolveModelAttribute(context, model).asBoolean();
                         hasRevocation = acceptOcspStapling || model.hasDefined(CERTIFICATE_REVOCATION_LIST.getName())
                                 || model.hasDefined(OCSP.getName())
@@ -978,7 +980,7 @@ class SSLDefinitions {
 
                         X509RevocationTrustManager.Builder builder = X509RevocationTrustManager.builder();
                         builder.setResponderURI(responderUri);
-                        builder.setAcceptOCSPStapling(acceptOcspStapling);
+                        setAcceptOcspStapling(builder, acceptOcspStapling, stability);
                         builder.setSoftFail(softFail);
                         builder.setOnlyEndEntity(onlyLeafCert);
                         if (maxCertPath != null) builder.setMaxCertPath(maxCertPath.intValue());
@@ -1914,6 +1916,51 @@ class SSLDefinitions {
         protected abstract void performRuntime(ModelNode result, ModelNode operation, SSLContext sslContext) throws OperationFailedException;
 
         protected abstract ServiceUtil<SSLContext> getSSLContextServiceUtil();
+    }
+
+    /**
+     * {@code X509RevocationTrustManager.Builder.setAcceptOCSPStapling(boolean)} is a preview feature, so WildFly Elytron
+     * omits it when built with a stability level of {@code DEFAULT}. This project could be built against, or run with, that
+     * reduced API so the method is looked up reflectively rather than called directly.
+     * {@code null} if the method is not available.
+     */
+    private static final Method SET_ACCEPT_OCSP_STAPLING = findSetAcceptOcspStapling();
+
+    private static Method findSetAcceptOcspStapling() {
+        try {
+            return X509RevocationTrustManager.Builder.class.getMethod("setAcceptOCSPStapling", boolean.class);
+        } catch (NoSuchMethodException e) {
+            ROOT_LOGGER.debug("X509RevocationTrustManager.Builder.setAcceptOCSPStapling(boolean) is not available.", e);
+            return null;
+        }
+    }
+
+    /**
+     * Set whether OCSP stapling is accepted on the {@code builder}.
+     *
+     * <p>If the installed WildFly Elytron does not provide the method:
+     * <ul>
+     * <li>At {@link Stability#PREVIEW} or higher this is an error, the feature is expected to be available so the
+     * versions are out of sync.</li>
+     * <li>At {@link Stability#COMMUNITY} or {@link Stability#DEFAULT} the attribute is not exposed, so {@code false} is
+     * the only expected value and there is nothing to do. {@code true} is an error.</li>
+     * </ul>
+     */
+    private static void setAcceptOcspStapling(X509RevocationTrustManager.Builder builder, boolean accept, Stability stability) throws StartException {
+        if (SET_ACCEPT_OCSP_STAPLING == null) {
+            if (stability.enables(Stability.PREVIEW)) {
+                throw ROOT_LOGGER.ocspStaplingNotSupportedByElytron(stability.toString());
+            }
+            if (accept) {
+                throw ROOT_LOGGER.ocspStaplingRequestedButNotSupported();
+            }
+            return;
+        }
+        try {
+            SET_ACCEPT_OCSP_STAPLING.invoke(builder, accept);
+        } catch (IllegalAccessException | InvocationTargetException e) {
+            throw new StartException(e);
+        }
     }
 
     private static BooleanSupplier getFipsSupplier() {
