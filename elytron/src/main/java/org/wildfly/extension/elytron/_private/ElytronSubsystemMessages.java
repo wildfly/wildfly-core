@@ -679,6 +679,12 @@ public interface ElytronSubsystemMessages extends BasicLogger {
     @LogMessage(level = WARN)
     void legacyMaximumCertPathInCrl();
 
+    @Message(id = 1093, value = "The WildFly Elytron version in use does not support OCSP stapling, but it is required at stability level '%s'.")
+    StartException ocspStaplingNotSupportedByElytron(String stability);
+
+    @Message(id = 1094, value = "The 'accept-ocsp-stapling' attribute is set to true, but the WildFly Elytron version in use does not support OCSP stapling.")
+    StartException ocspStaplingRequestedButNotSupported();
+
     /*
      * Expression Resolver Section
      */
