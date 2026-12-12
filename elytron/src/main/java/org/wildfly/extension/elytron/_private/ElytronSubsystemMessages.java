@@ -679,6 +679,10 @@ public interface ElytronSubsystemMessages extends BasicLogger {
     @LogMessage(level = WARN)
     void legacyMaximumCertPathInCrl();
 
+    @Message(id = 1093, value = "Allowed jku values haven't been specified for token realm '%s'. Token validation will fail if the token contains a 'jku' header parameter. Configure the allowed jku values using the 'allowed-jku-values' attribute on the 'jwt' validator.")
+    @LogMessage(level = WARN)
+    void noAllowedJkuValuesSpecifiedForTokenRealmPreview(String realmName);
+
     /*
      * Expression Resolver Section
      */

@@ -25,6 +25,12 @@ import java.security.PrivilegedAction;
 import java.security.Provider;
 import java.security.PublicKey;
 import java.security.Security;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.logging.Handler;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
+import java.util.logging.SimpleFormatter;
 
 import javax.net.ssl.SSLContext;
 
@@ -36,7 +42,9 @@ import org.bouncycastle.util.io.pem.PemObject;
 import org.bouncycastle.util.io.pem.PemWriter;
 import org.jboss.as.controller.PathAddress;
 import org.jboss.as.controller.operations.common.Util;
+import org.jboss.as.subsystem.test.AdditionalInitialization;
 import org.jboss.as.subsystem.test.KernelServices;
+import org.jboss.as.version.Stability;
 import org.jboss.dmr.ModelNode;
 import org.jboss.msc.service.ServiceName;
 import org.junit.AfterClass;
@@ -104,6 +112,11 @@ public class JwtSecurityRealmTestCase extends AbstractElytronSubsystemBaseTest {
         return readResource(JWT_REALM_TEST);
     }
 
+    @Override
+    protected AdditionalInitialization createAdditionalInitialization() {
+        return new TestEnvironment();
+    }
+
     @Test
     public void testJwtRealmWithJkuValueAllowed() throws Exception {
         KernelServices services = createKernelServices();
@@ -143,6 +156,89 @@ public class JwtSecurityRealmTestCase extends AbstractElytronSubsystemBaseTest {
     }
 
     @Test
+    public void testCommunityStabilitySystemPropertyFallback() throws Exception {
+        testSystemPropertyFallbackAtStability(Stability.COMMUNITY);
+    }
+
+    @Test
+    public void testDefaultStabilitySystemPropertyFallback() throws Exception {
+        testSystemPropertyFallbackAtStability(Stability.DEFAULT);
+    }
+
+    @Test
+    public void testCommunityStabilityLogsLegacyWarning() throws Exception {
+        assertWarningForStability(Stability.COMMUNITY, "WFLYELY01090", "WFLYELY01093");
+    }
+
+    @Test
+    public void testDefaultStabilityLogsLegacyWarning() throws Exception {
+        assertWarningForStability(Stability.DEFAULT, "WFLYELY01090", "WFLYELY01093");
+    }
+
+    private void testSystemPropertyFallbackAtStability(Stability stability) throws Exception {
+        String customProp = "wildfly.elytron.jwt.allowed.jku.values.JwtRealmWithoutAllowedJkuValues";
+        String previous = System.getProperty(customProp);
+        System.setProperty(customProp, "https://localhost:50831");
+        try {
+            KernelServices services = createKernelServices(JWT_REALM_TEST, stability);
+
+            SecurityRealm securityRealm = assertSecurityRealmNotNull(services, "JwtRealmWithoutAllowedJkuValues");
+
+            BearerTokenEvidence allowedEvidence = new BearerTokenEvidence(
+                    JwtTestUtil.createJwt(keyPair1, 60, -1, "1", new URI("https://localhost:50831")));
+            assertTrue(identityExists(securityRealm, allowedEvidence));
+
+            BearerTokenEvidence disallowedEvidence = new BearerTokenEvidence(
+                    JwtTestUtil.createJwt(keyPair1, 60, -1, "1", new URI("https://localhost:50834")));
+            assertFalse(identityExists(securityRealm, disallowedEvidence));
+        } finally {
+            if (previous == null) {
+                System.clearProperty(customProp);
+            } else {
+                System.setProperty(customProp, previous);
+            }
+        }
+    }
+
+    private void assertWarningForStability(Stability stability, String expectedCode, String unexpectedCode) throws Exception {
+        String customProp = "wildfly.elytron.jwt.allowed.jku.values.JwtRealmWithoutAllowedJkuValues";
+        String previous = System.getProperty(customProp);
+        System.clearProperty(customProp);
+        Logger logger = Logger.getLogger("org.wildfly.extension.elytron");
+        List<String> messages = new CopyOnWriteArrayList<>();
+        SimpleFormatter formatter = new SimpleFormatter();
+        Handler handler = new Handler() {
+            @Override
+            public void publish(LogRecord record) {
+                if (record != null) {
+                    messages.add(formatter.formatMessage(record));
+                }
+            }
+
+            @Override
+            public void flush() {
+            }
+
+            @Override
+            public void close() {
+            }
+        };
+        logger.addHandler(handler);
+        try {
+            createKernelServices(JWT_REALM_TEST, stability);
+            assertTrue("Expected log code " + expectedCode + " in " + messages,
+                    messages.stream().anyMatch(m -> m.contains(expectedCode)));
+            assertFalse("Unexpected log code " + unexpectedCode + " in " + messages,
+                    messages.stream().anyMatch(m -> m.contains(unexpectedCode)));
+        } finally {
+            logger.removeHandler(handler);
+            if (previous != null) {
+                System.setProperty(customProp, previous);
+            }
+        }
+    }
+
+    @Test
     public void testTokenWithoutJkuValue() throws Exception {
         KernelServices services = createKernelServicesWithPublicKeysConfigured();
 
@@ -173,7 +269,11 @@ public class JwtSecurityRealmTestCase extends AbstractElytronSubsystemBaseTest {
     }
 
     private KernelServices createKernelServices() throws Exception {
-        KernelServices services = super.createKernelServicesBuilder(new TestEnvironment()).setSubsystemXmlResource(JWT_REALM_TEST).build();
+        return createKernelServices(JWT_REALM_TEST, Stability.DEFAULT);
+    }
+
+    private KernelServices createKernelServices(String xmlResource, Stability stability) throws Exception {
+        KernelServices services = super.createKernelServicesBuilder(new TestEnvironment(stability)).setSubsystemXmlResource(xmlResource).build();
         if (!services.isSuccessfulBoot()) {
             if (services.getBootError() != null) {
                 fail(services.getBootError().toString());
