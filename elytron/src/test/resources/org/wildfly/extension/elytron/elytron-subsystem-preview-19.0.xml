@@ -98,10 +98,10 @@
             <file path="filesystem-realm" relative-to="jboss.server.config.dir"/>
         </filesystem-realm>
         <token-realm name="TokenRealmWithTransformer" principal-claim="sub" principal-transformer="myCasePrincipalTransformerUpper">
-            <jwt issuer="elytron-oauth2-realm" audience="my-app-valid" connection-timeout="1000" read-timeout="2000"/>
+            <jwt issuer="elytron-oauth2-realm" audience="my-app-valid" allowed-jku-values="https://localhost:50831 https://localhost:50832" connection-timeout="1000" read-timeout="2000"/>
         </token-realm>
         <token-realm name="TokenRealmWithExpressions" principal-claim="sub">
-            <jwt issuer="elytron-oauth2-realm" audience="my-app-valid" connection-timeout="${exp.jwt.connection-timeout:1500}" read-timeout="${exp.jwt.read-timeout:2500}"/>
+            <jwt issuer="elytron-oauth2-realm" audience="my-app-valid" allowed-jku-values="${exp.jwt.allowed-jku-values.1:https://localhost:50831} ${exp.jwt.allowed-jku-values.2:https://localhost:50832}" connection-timeout="${exp.jwt.connection-timeout:1500}" read-timeout="${exp.jwt.read-timeout:2500}"/>
         </token-realm>
         <token-realm name="OAuth2Realm" principal-claim="sub">
             <oauth2-introspection client-id="service-client" client-secret="service-secret" introspection-url="https://localhost:8080/introspect" client-ssl-context="client" host-name-verification-policy="ANY" connection-timeout="3000" read-timeout="4000"/>

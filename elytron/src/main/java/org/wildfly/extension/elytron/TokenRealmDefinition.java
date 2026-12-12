@@ -192,7 +192,6 @@ class TokenRealmDefinition extends SimpleResourceDefinition {
                 .setStability(Stability.PREVIEW)
                 .setAllowExpression(true)
                 .setRequired(false)
-                .setMinSize(1)
                 .build();
 
         static final ObjectTypeAttributeDefinition JWT_VALIDATOR = new ObjectTypeAttributeDefinition.Builder(JWT, ISSUER, AUDIENCE, PUBLIC_KEY, KEY_STORE, CERTIFICATE, SSL_CONTEXT, HOSTNAME_VERIFICATION_POLICY, KEY_MAP, CONNECTION_TIMEOUT, READ_TIMEOUT, ALLOWED_JKU_VALUES)
@@ -304,6 +303,7 @@ class TokenRealmDefinition extends SimpleResourceDefinition {
                 String[] issuer = asStringArrayIfDefined(context, ISSUER, jwtValidatorNode);
                 String[] audience = asStringArrayIfDefined(context, AUDIENCE, jwtValidatorNode);
                 String[] allowedJkuValues = asStringArrayIfDefined(context, ALLOWED_JKU_VALUES, jwtValidatorNode);
+                final boolean isPreview = context.getStability().enables(Stability.PREVIEW);
                 String publicKey = PUBLIC_KEY.resolveModelAttribute(context, jwtValidatorNode).asStringOrNull();
                 InjectedValue<KeyStore> keyStoreInjector = new InjectedValue<>();
                 String keyStoreName = KEY_STORE.resolveModelAttribute(context, jwtValidatorNode).asStringOrNull();
@@ -388,7 +388,11 @@ class TokenRealmDefinition extends SimpleResourceDefinition {
                         } else {
                             String allowedJkuValuesForTokenRealm = System.getProperty(ALLOWED_JKU_VALUES_PROPERTY_PREFIX + address);
                             if (allowedJkuValuesForTokenRealm == null || allowedJkuValuesForTokenRealm.isEmpty()) {
-                                ROOT_LOGGER.noAllowedJkuValuesSpecifiedForTokenRealm(address, ALLOWED_JKU_VALUES_PROPERTY_PREFIX + address);
+                                if (isPreview) {
+                                    ROOT_LOGGER.noAllowedJkuValuesSpecifiedForTokenRealmPreview(address);
+                                } else {
+                                    ROOT_LOGGER.noAllowedJkuValuesSpecifiedForTokenRealm(address, ALLOWED_JKU_VALUES_PROPERTY_PREFIX + address);
+                                }
                             } else {
                                 jwtValidatorBuilder.setAllowedJkuValues(allowedJkuValuesForTokenRealm.split("\\s+"));
                             }

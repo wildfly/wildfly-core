@@ -26,6 +26,11 @@ import java.security.Provider;
 import java.security.PublicKey;
 import java.security.Security;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.logging.Handler;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
+import java.util.logging.SimpleFormatter;
 
 import javax.net.ssl.SSLContext;
 
@@ -72,7 +77,7 @@ public class JwtSecurityRealmTestCase extends AbstractElytronSubsystemBaseTest {
     private static String jwksResponse;
 
     public JwtSecurityRealmTestCase() {
-        super(ElytronExtension.SUBSYSTEM_NAME, new ElytronExtension(), Stability.PREVIEW);
+        super(ElytronExtension.SUBSYSTEM_NAME, new ElytronExtension());
     }
 
     @BeforeClass
@@ -109,7 +114,7 @@ public class JwtSecurityRealmTestCase extends AbstractElytronSubsystemBaseTest {
 
     @Override
     protected AdditionalInitialization createAdditionalInitialization() {
-        return new TestEnvironment(Stability.PREVIEW);
+        return new TestEnvironment();
     }
 
     @Test
@@ -151,96 +156,87 @@ public class JwtSecurityRealmTestCase extends AbstractElytronSubsystemBaseTest {
     }
 
     @Test
-    public void testJwtRealmWithSubsystemAllowedJkuValue() throws Exception {
-        KernelServices services = createKernelServices();
-
-        BearerTokenEvidence evidence = new BearerTokenEvidence(
-                JwtTestUtil.createJwt(keyPair1, 60, -1, "1", new URI("https://localhost:50831")));
-
-        SecurityRealm securityRealm = assertSecurityRealmNotNull(services, "JwtRealmWithAllowedJkuValues");
-        // token validation should succeed
-        assertTrue(identityExists(securityRealm, evidence));
+    public void testCommunityStabilitySystemPropertyFallback() throws Exception {
+        testSystemPropertyFallbackAtStability(Stability.COMMUNITY);
     }
 
     @Test
-    public void testJwtRealmWithSubsystemDisallowedJkuValue() throws Exception {
-        KernelServices services = createKernelServices();
-
-        BearerTokenEvidence evidence = new BearerTokenEvidence(
-                JwtTestUtil.createJwt(keyPair1, 60, -1, "1", new URI("https://localhost:50834")));
-
-        SecurityRealm securityRealm = assertSecurityRealmNotNull(services, "JwtRealmWithAllowedJkuValues");
-        // token validation should fail
-        assertFalse(identityExists(securityRealm, evidence));
+    public void testDefaultStabilitySystemPropertyFallback() throws Exception {
+        testSystemPropertyFallbackAtStability(Stability.DEFAULT);
     }
 
     @Test
-    public void testSubsystemConfigTakesPrecedenceOverSystemProperty() throws Exception {
-        String customProp = "wildfly.elytron.jwt.allowed.jku.values.JwtRealmWithAllowedJkuValues";
-        System.setProperty(customProp, "https://localhost:50834");
+    public void testCommunityStabilityLogsLegacyWarning() throws Exception {
+        assertWarningForStability(Stability.COMMUNITY, "WFLYELY01090", "WFLYELY01093");
+    }
+
+    @Test
+    public void testDefaultStabilityLogsLegacyWarning() throws Exception {
+        assertWarningForStability(Stability.DEFAULT, "WFLYELY01090", "WFLYELY01093");
+    }
+
+    private void testSystemPropertyFallbackAtStability(Stability stability) throws Exception {
+        String customProp = "wildfly.elytron.jwt.allowed.jku.values.JwtRealmWithoutAllowedJkuValues";
+        String previous = System.getProperty(customProp);
+        System.setProperty(customProp, "https://localhost:50831");
         try {
-            KernelServices services = createKernelServices();
-            SecurityRealm securityRealm = assertSecurityRealmNotNull(services, "JwtRealmWithAllowedJkuValues");
+            KernelServices services = createKernelServices(JWT_REALM_TEST, stability);
 
-            BearerTokenEvidence evidenceAllowedInSubsystem = new BearerTokenEvidence(
+            SecurityRealm securityRealm = assertSecurityRealmNotNull(services, "JwtRealmWithoutAllowedJkuValues");
+
+            BearerTokenEvidence allowedEvidence = new BearerTokenEvidence(
                     JwtTestUtil.createJwt(keyPair1, 60, -1, "1", new URI("https://localhost:50831")));
-            assertTrue(identityExists(securityRealm, evidenceAllowedInSubsystem));
+            assertTrue(identityExists(securityRealm, allowedEvidence));
 
-            BearerTokenEvidence evidenceInSystemPropertyOnly = new BearerTokenEvidence(
+            BearerTokenEvidence disallowedEvidence = new BearerTokenEvidence(
                     JwtTestUtil.createJwt(keyPair1, 60, -1, "1", new URI("https://localhost:50834")));
-            assertFalse(identityExists(securityRealm, evidenceInSystemPropertyOnly));
+            assertFalse(identityExists(securityRealm, disallowedEvidence));
         } finally {
-            System.clearProperty(customProp);
+            if (previous == null) {
+                System.clearProperty(customProp);
+            } else {
+                System.setProperty(customProp, previous);
+            }
         }
     }
 
-    @Test
-    public void testReadResourceJwtRealmWithAllowedJkuValues() throws Exception {
-        KernelServices services = createKernelServices();
+    private void assertWarningForStability(Stability stability, String expectedCode, String unexpectedCode) throws Exception {
+        String customProp = "wildfly.elytron.jwt.allowed.jku.values.JwtRealmWithoutAllowedJkuValues";
+        String previous = System.getProperty(customProp);
+        System.clearProperty(customProp);
+        Logger logger = Logger.getLogger("org.wildfly.extension.elytron");
+        List<String> messages = new CopyOnWriteArrayList<>();
+        SimpleFormatter formatter = new SimpleFormatter();
+        Handler handler = new Handler() {
+            @Override
+            public void publish(LogRecord record) {
+                if (record != null) {
+                    messages.add(formatter.formatMessage(record));
+                }
+            }
 
-        ModelNode readResource = Util.getReadResourceOperation(getSecurityRealmAddress("JwtRealmWithAllowedJkuValues"));
-        readResource.get("recursive").set(true);
-        ModelNode response = services.executeOperation(readResource);
-        assertEquals(response.toString(), "success", response.get("outcome").asString());
+            @Override
+            public void flush() {
+            }
 
-        ModelNode result = response.get("result");
-        assertTrue(result.hasDefined("jwt"));
-        ModelNode jwt = result.get("jwt");
-        assertTrue(jwt.hasDefined("allowed-jku-values"));
-        List<ModelNode> allowedJkuValues = jwt.get("allowed-jku-values").asList();
-        assertEquals(2, allowedJkuValues.size());
-        assertEquals("https://localhost:50832", allowedJkuValues.get(0).asString());
-        assertEquals("https://localhost:50831", allowedJkuValues.get(1).asString());
+            @Override
+            public void close() {
+            }
+        };
+        logger.addHandler(handler);
+        try {
+            createKernelServices(JWT_REALM_TEST, stability);
+            assertTrue("Expected log code " + expectedCode + " in " + messages,
+                    messages.stream().anyMatch(m -> m.contains(expectedCode)));
+            assertFalse("Unexpected log code " + unexpectedCode + " in " + messages,
+                    messages.stream().anyMatch(m -> m.contains(unexpectedCode)));
+        } finally {
+            logger.removeHandler(handler);
+            if (previous != null) {
+                System.setProperty(customProp, previous);
+            }
+        }
     }
-
-    @Test
-    public void testAllowedJkuValuesStability() throws Exception {
-        KernelServices services = super.createKernelServicesBuilder(new TestEnvironment(Stability.PREVIEW))
-                .setSubsystemXml("<subsystem xmlns=\"urn:wildfly:elytron:preview:19.0\"/>").build();
-        assertTrue(services.isSuccessfulBoot());
-
-        PathAddress address = getSecurityRealmAddress("PreviewJwtRealm");
-
-        ModelNode add = Util.createAddOperation(address);
-        add.get(ElytronDescriptionConstants.PRINCIPAL_CLAIM).set("sub");
-        ModelNode jwt = add.get(ElytronDescriptionConstants.JWT);
-        jwt.get(ElytronDescriptionConstants.ISSUER).add("elytron-oauth2-realm");
-        jwt.get(ElytronDescriptionConstants.AUDIENCE).add("my-app-valid");
-        ModelNode response = services.executeOperation(add);
-        assertEquals(response.toJSONString(false), "success", response.get("outcome").asString());
-
-        // Verify that the ALLOWED_JKU_VALUES attribute has PREVIEW stability
-        ModelNode descriptionOp = Util.createOperation("read-resource-description", address);
-        descriptionOp.get("recursive").set(true);
-        ModelNode description = services.executeOperation(descriptionOp);
-        assertEquals(description.toJSONString(false), "success", description.get("outcome").asString());
-        ModelNode jwtDesc = description.get("result", "attributes", "jwt");
-        ModelNode jkuDesc = jwtDesc.get("value-type", ElytronDescriptionConstants.ALLOWED_JKU_VALUES);
-        assertTrue(jkuDesc.isDefined());
-        assertEquals(Stability.PREVIEW.toString(), jkuDesc.get("stability").asString());
-    }
-
-
 
     @Test
     public void testTokenWithoutJkuValue() throws Exception {
@@ -273,7 +269,11 @@ public class JwtSecurityRealmTestCase extends AbstractElytronSubsystemBaseTest {
     }
 
     private KernelServices createKernelServices() throws Exception {
-        KernelServices services = super.createKernelServicesBuilder(new TestEnvironment(Stability.PREVIEW)).setSubsystemXmlResource(JWT_REALM_TEST).build();
+        return createKernelServices(JWT_REALM_TEST, Stability.DEFAULT);
+    }
+
+    private KernelServices createKernelServices(String xmlResource, Stability stability) throws Exception {
+        KernelServices services = super.createKernelServicesBuilder(new TestEnvironment(stability)).setSubsystemXmlResource(xmlResource).build();
         if (!services.isSuccessfulBoot()) {
             if (services.getBootError() != null) {
                 fail(services.getBootError().toString());
@@ -297,7 +297,7 @@ public class JwtSecurityRealmTestCase extends AbstractElytronSubsystemBaseTest {
         assertEquals(response.toString(), "success", response.get("outcome").asString());
         String realmWithConfiguredPublicKeys = services.getPersistedSubsystemXml();
 
-        services = super.createKernelServicesBuilder(new TestEnvironment(Stability.PREVIEW)).setSubsystemXml(realmWithConfiguredPublicKeys).build();
+        services = super.createKernelServicesBuilder(new TestEnvironment()).setSubsystemXml(realmWithConfiguredPublicKeys).build();
 
         if (!services.isSuccessfulBoot()) {
             if (services.getBootError() != null) {
