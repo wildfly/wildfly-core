@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<!--
+  ~ Copyright The WildFly Authors
+  ~ SPDX-License-Identifier: Apache-2.0
+  -->
+<module xmlns="urn:jboss:module:1.9" name="org.wildfly.security.elytron-realm-token">
+    <properties>
+        <property name="jboss.api" value="private"/>
+    </properties>
+
+    <resources>
+        <artifact name="${org.wildfly.security:wildfly-elytron-realm-token}"/>
+    </resources>
+
+    <dependencies>
+        <module name="jakarta.json.api"/>
+        <module name="org.jboss.logging"/>
+        <module name="org.wildfly.common"/>
+        <module name="org.wildfly.security.elytron-base"/>
+        <module name="org.wildfly.security.elytron-jose-jwk"/>
+        <module name="org.wildfly.security.elytron-jose-jwks"/>
+        <module name="org.wildfly.security.elytron-jose-util"/>
+    </dependencies>
+</module>
