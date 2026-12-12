@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<!--
+  ~ Copyright The WildFly Authors
+  ~ SPDX-License-Identifier: Apache-2.0
+  -->
+<module xmlns="urn:jboss:module:1.9" name="org.wildfly.security.elytron-jackson">
+    <properties>
+        <property name="jboss.api" value="private"/>
+    </properties>
+
+    <dependencies>
+        <!-- Jackson is optional in WildFly Core: a core-only install does not provide these modules. -->
+        <!-- WildFly overrides this module and requires them. -->
+        <module name="com.fasterxml.jackson.core.jackson-core" optional="true" export="true"/>
+        <module name="com.fasterxml.jackson.core.jackson-annotations" optional="true" export="true"/>
+        <module name="com.fasterxml.jackson.core.jackson-databind" optional="true" export="true"/>
+    </dependencies>
+</module>
