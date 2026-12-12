@@ -23,6 +23,7 @@ import org.jboss.as.controller.SimpleAttributeDefinitionBuilder;
 import org.jboss.as.controller.SimpleOperationDefinitionBuilder;
 import org.jboss.as.controller.descriptions.common.ControllerResolver;
 import org.jboss.as.controller.logging.ControllerLogger;
+import org.jboss.as.controller.operations.validation.IntRangeValidator;
 import org.jboss.dmr.ModelNode;
 import org.jboss.dmr.ModelType;
 
@@ -31,7 +32,10 @@ import org.jboss.dmr.ModelType;
  */
 public class ListOperations {
 
-    public static final SimpleAttributeDefinition INDEX = new SimpleAttributeDefinitionBuilder("index", ModelType.INT).setRequired(false).build();
+    public static final SimpleAttributeDefinition INDEX = new SimpleAttributeDefinitionBuilder("index", ModelType.INT)
+            .setRequired(false)
+            .setValidator(IntRangeValidator.NON_NEGATIVE)
+            .build();
     public static final OperationDefinition LIST_ADD_DEFINITION = new SimpleOperationDefinitionBuilder("list-add", ControllerResolver.getResolver("global"))
             .setParameters(AbstractCollectionHandler.NAME, AbstractCollectionHandler.VALUE, INDEX)
             .build();
@@ -41,6 +45,7 @@ public class ListOperations {
             .build();
     public static final OperationDefinition LIST_REMOVE_DEFINITION = new SimpleOperationDefinitionBuilder("list-remove", ControllerResolver.getResolver("global"))
             .setParameters(AbstractCollectionHandler.NAME, AbstractCollectionHandler.VALUE, INDEX)
+            .setReplyType(ModelType.BOOLEAN)
             .build();
     public static final OperationDefinition LIST_CLEAR_DEFINITION = new SimpleOperationDefinitionBuilder("list-clear", ControllerResolver.getResolver("global"))
             .setParameters(AbstractCollectionHandler.NAME)
@@ -130,12 +135,19 @@ public class ListOperations {
             ModelNode value = model.get(VALUE.getName());
             ModelNode index = INDEX.resolveModelAttribute(context, model);
             List<ModelNode> res = new ArrayList<>(listAttribute.asList());
+            boolean removed;
             if (index.isDefined()) {
-                res.remove(index.asInt());
+                int indexValue = index.asInt();
+                if (indexValue >= res.size()) {
+                    throw ControllerLogger.MGMT_OP_LOGGER.indexOutOfRangeInList(indexValue, model.get(NAME.getName()).asString(), res.size());
+                }
+                res.remove(indexValue);
+                removed = true;
             } else {
-                res.remove(value);
+                removed = res.remove(value);
             }
             listAttribute.set(res);
+            context.getResult().set(removed);
         }
     }
 
