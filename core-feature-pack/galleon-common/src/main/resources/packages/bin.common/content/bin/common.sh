@@ -25,12 +25,9 @@ setPackageAvailable() {
 
 setJvmOptionAvailable() {
   # Probes a full JVM option, e.g. --enable-native-access=ALL-UNNAMED
-  # An option the JVM doesn't recognize makes it exit with an error, while a deprecated or ignored one prints a WARNING.
-  # Both mean the option is not usable, so check the exit status as well as the output.
-  JVM_OPTION_OUTPUT=`"$JAVA" "$1" -version 2>&1`
-  JVM_OPTION_STATUS=$?
-  JVM_OPTION_WARNING=`echo "$JVM_OPTION_OUTPUT" | $GREP "WARNING"`
-  if [ "$JVM_OPTION_STATUS" -eq 0 ] && [ "x$JVM_OPTION_WARNING" = "x" ]; then
+  # An option the JVM doesn't recognize makes it exit with an error, so check the exit status.
+  "$JAVA" "$1" -version > /dev/null 2>&1
+  if [ "$?" -eq 0 ]; then
      JVM_OPTION_AVAILABLE=true
   else
      JVM_OPTION_AVAILABLE=false

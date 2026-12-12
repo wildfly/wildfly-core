@@ -121,12 +121,9 @@ Function SetPackageAvailable($packageName) {
 
 Function SetJvmOptionAvailable($jvmOption) {
     # Probes a full JVM option, e.g. --enable-native-access=ALL-UNNAMED
-    # An option the JVM doesn't recognize makes it exit with an error, while a deprecated or ignored one prints a WARNING.
-    # Both mean the option is not usable, so check the exit status as well as the output.
-    $output = & $JAVA $jvmOption -version 2>&1
-    $statusCode = $LASTEXITCODE
-    $hasWarning = $output | Out-String -Stream | Select-String 'WARNING' -SimpleMatch -Quiet
-    return ($statusCode -eq 0 -and -not $hasWarning)
+    # An option the JVM doesn't recognize makes it exit with an error, so check the exit status.
+    & $JAVA $jvmOption -version 2>&1 | Out-Null
+    return ($LASTEXITCODE -eq 0)
 }
 
 Function Get-Default-Modular-Jvm-Options {

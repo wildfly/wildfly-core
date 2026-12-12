@@ -23,19 +23,9 @@ goto :eof
 
 :setJvmOptionAvailable
     rem Probes a full JVM option, e.g. --enable-native-access=ALL-UNNAMED
-    rem An option the JVM doesn't recognize makes it exit with an error, while a deprecated or ignored one prints a WARNING.
-    rem Both mean the option is not usable, so capture java's exit status via a temp file before checking for WARNING.
-    set JVM_OPTION_AVAILABLE=false
-    set "JVM_OPT_TMP=%TEMP%"
-    if "%JVM_OPT_TMP%" == "" set "JVM_OPT_TMP=%TMP%"
-    if "%JVM_OPT_TMP%" == "" set "JVM_OPT_TMP=."
-    set "JVM_OPT_TMP=%JVM_OPT_TMP%\wf_opt_%RANDOM%_%RANDOM%.txt"
-    "%JAVA%" %~1 -version > "%JVM_OPT_TMP%" 2>&1
-    if not errorlevel 1 (
-      findstr /i /c:"WARNING" "%JVM_OPT_TMP%" >nul 2>&1 || (set JVM_OPTION_AVAILABLE=true)
-    )
-    if exist "%JVM_OPT_TMP%" del /f /q "%JVM_OPT_TMP%" >nul 2>&1
-    set "JVM_OPT_TMP="
+    rem An option the JVM doesn't recognize makes it exit with an error, so check java's exit status.
+    "%JAVA%" %~1 -version >nul 2>&1
+    if errorlevel 1 (set JVM_OPTION_AVAILABLE=false) else (set JVM_OPTION_AVAILABLE=true)
 goto :eof
 
 :setDefaultModularJvmOptions
