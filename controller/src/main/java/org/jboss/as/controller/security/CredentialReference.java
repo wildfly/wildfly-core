@@ -319,13 +319,13 @@ public final class CredentialReference {
      * @param context operation context
      * @param attribute an attribute that references a credential
      * @param model a resource model
-     * @param keySuffix extra path elements
+     * @param qualifier optional discriminator string (e.g. parent attribute or group name) to distinguish this credential reference in the operation context attachment map when multiple credential references exist for the resource address
      * @return a {@link CredentialSource} service dependency
      * @throws OperationFailedException if the attribute could not be resolved
      */
-    public static ServiceDependency<CredentialSource> getCredentialSourceDependency(OperationContext context, AttributeDefinition attribute, ModelNode model, String keySuffix) throws OperationFailedException {
+    public static ServiceDependency<CredentialSource> getCredentialSourceDependency(OperationContext context, AttributeDefinition attribute, ModelNode model, String qualifier) throws OperationFailedException {
         Stream.Builder<ServiceName> builder = Stream.builder();
-        ExceptionSupplier<CredentialSource, Exception> credentialSource = getCredentialSourceSupplier(context, attribute, model, builder, keySuffix);
+        ExceptionSupplier<CredentialSource, Exception> credentialSource = getCredentialSourceSupplier(context, attribute, model, builder, qualifier);
         Stream<ServiceName> dependencies = builder.build();
         return new ServiceDependency<>() {
             @Override
@@ -367,26 +367,26 @@ public final class CredentialReference {
      * @param credentialReferenceAttributeDefinition credential-reference attribute definition
      * @param model containing the actual values
      * @param serviceBuilder of service which needs the credential
-     * @param keySuffix extra path elements
+     * @param qualifier optional discriminator string (e.g. parent attribute or group name) to distinguish this credential reference in the operation context attachment map when multiple credential references exist for the resource address
      * @return ExceptionSupplier of CredentialSource
      * @throws OperationFailedException wrapping exception when something goes wrong
      */
-    public static ExceptionSupplier<CredentialSource, Exception> getCredentialSourceSupplier(OperationContext context, ObjectTypeAttributeDefinition credentialReferenceAttributeDefinition, ModelNode model, ServiceBuilder<?> serviceBuilder, String keySuffix) throws OperationFailedException {
-        return getCredentialSourceSupplier(context, credentialReferenceAttributeDefinition, model, (serviceBuilder != null) ? serviceBuilder::requires : null, keySuffix);
+    public static ExceptionSupplier<CredentialSource, Exception> getCredentialSourceSupplier(OperationContext context, ObjectTypeAttributeDefinition credentialReferenceAttributeDefinition, ModelNode model, ServiceBuilder<?> serviceBuilder, String qualifier) throws OperationFailedException {
+        return getCredentialSourceSupplier(context, credentialReferenceAttributeDefinition, model, (serviceBuilder != null) ? serviceBuilder::requires : null, qualifier);
     }
 
-    private static ExceptionSupplier<CredentialSource, Exception> getCredentialSourceSupplier(OperationContext context, AttributeDefinition credentialReferenceAttributeDefinition, ModelNode model, Consumer<ServiceName> dependencyConsumer, String keySuffix) throws OperationFailedException {
+    private static ExceptionSupplier<CredentialSource, Exception> getCredentialSourceSupplier(OperationContext context, AttributeDefinition credentialReferenceAttributeDefinition, ModelNode model, Consumer<ServiceName> dependencyConsumer, String qualifier) throws OperationFailedException {
         ModelNode value = credentialReferenceAttributeDefinition.resolveModelAttribute(context, model);
 
         if (dependencyConsumer == null) {
-            handleCredentialReferenceUpdate(context, value, credentialReferenceAttributeDefinition.getName());
+            handleCredentialReferenceUpdate(context, value, credentialReferenceAttributeDefinition.getName(), qualifier);
         }
 
         final String credentialStoreName;
         final String credentialAlias;
         final String credentialType;
         final String secret;
-        final String key = getAttachmentMapKey(context, keySuffix, credentialReferenceAttributeDefinition.getName());
+        final String key = getAttachmentMapKey(context, qualifier, credentialReferenceAttributeDefinition.getName());
         CredentialStoreUpdateInfo credentialStoreUpdateInfo = null;
 
         if (value.isDefined()) {
@@ -401,7 +401,7 @@ public final class CredentialReference {
                     secret = null;
                 } else {
                     credentialStoreUpdateInfo = credentialStoreUpdateInfoMap.get(key);
-                    secret = credentialStoreUpdateInfo.getClearText();
+                    secret = credentialStoreUpdateInfo != null ? credentialStoreUpdateInfo.getClearText() : null;
                 }
             }
         } else {
@@ -510,6 +510,15 @@ public final class CredentialReference {
         return tokenizer.nextToken();
     }
 
+    /**
+     * Gets a {@link CredentialSource} directly using the runtime capability API without registering service dependencies.
+     *
+     * @param context operation context
+     * @param credentialReferenceAttributeDefinition credential-reference attribute definition
+     * @param model containing the actual values
+     * @return the resolved {@link CredentialSource}, or {@code null} if no credential is configured
+     * @throws OperationFailedException if an error occurs while resolving or building the credential source
+     */
     public static CredentialSource getCredentialSource(OperationContext context, ObjectTypeAttributeDefinition credentialReferenceAttributeDefinition, ModelNode model) throws OperationFailedException {
         ModelNode value = credentialReferenceAttributeDefinition.resolveModelAttribute(context, model);
 
@@ -618,10 +627,26 @@ public final class CredentialReference {
 
     }
 
+    /**
+     * Handles updates to the default {@code credential-reference} attribute on the provided model during the model stage of an operation.
+     * If a clear-text secret is being stored into a credential store, removes the clear-text from the persistent model and stores it in
+     * the operation context attachment map.
+     *
+     * @param context operation context
+     * @param model model node containing the {@code credential-reference} attribute
+     * @throws OperationFailedException if validation or resolution fails
+     */
     public static void handleCredentialReferenceUpdate(OperationContext context, ModelNode model) throws OperationFailedException {
         handleCredentialReferenceUpdate(context, model.get(CREDENTIAL_REFERENCE), CREDENTIAL_REFERENCE);
     }
 
+    /**
+     * Rolls back any credential store updates made during the operation using the model stored in the resource.
+     *
+     * @param credentialReferenceAD credential-reference attribute definition
+     * @param context operation context
+     * @param resource resource being rolled back
+     */
     public static void rollbackCredentialStoreUpdate(AttributeDefinition credentialReferenceAD, OperationContext context, final Resource resource) {
         try {
             ModelNode value = credentialReferenceAD.resolveModelAttribute(context, resource.getModel());
@@ -635,22 +660,62 @@ public final class CredentialReference {
         }
     }
 
+    /**
+     * Rolls back any credential store updates made during the operation using the resolved attribute value.
+     *
+     * @param credentialReferenceAD credential-reference attribute definition
+     * @param context operation context
+     * @param resolvedValue resolved credential-reference attribute value
+     */
     public static void rollbackCredentialStoreUpdate(AttributeDefinition credentialReferenceAD, OperationContext context, final ModelNode resolvedValue) {
+        rollbackCredentialStoreUpdate(credentialReferenceAD, context, resolvedValue, null);
+    }
+
+    /**
+     * Rolls back any credential store updates made during the operation using the resolved attribute value and qualifier.
+     *
+     * @param credentialReferenceAD credential-reference attribute definition
+     * @param context operation context
+     * @param resolvedValue resolved credential-reference attribute value
+     * @param qualifier optional discriminator string (e.g. parent attribute or group name) to distinguish this credential reference in the operation context attachment map when multiple credential references exist for the resource address
+     */
+    public static void rollbackCredentialStoreUpdate(AttributeDefinition credentialReferenceAD, OperationContext context, final ModelNode resolvedValue, String qualifier) {
         if (resolvedValue.isDefined()) {
             try {
                 final String store = CredentialReference.credentialReferencePartAsStringIfDefined(resolvedValue, STORE);
                 final String alias = CredentialReference.credentialReferencePartAsStringIfDefined(resolvedValue, ALIAS);
-                rollbackCredentialStoreUpdate(credentialReferenceAD, context, store, alias);
+                rollbackCredentialStoreUpdate(credentialReferenceAD, context, store, alias, qualifier);
             } catch (OperationFailedException e) {
                 throw new RuntimeException(e);
             }
         }
     }
 
+    /**
+     * Rolls back any credential store updates made for the specified credential store and alias.
+     *
+     * @param credentialReferenceAD credential-reference attribute definition
+     * @param context operation context
+     * @param store name of the credential store
+     * @param alias alias in the credential store
+     */
     public static void rollbackCredentialStoreUpdate(AttributeDefinition credentialReferenceAD, OperationContext context, String store, String alias) {
+        rollbackCredentialStoreUpdate(credentialReferenceAD, context, store, alias, null);
+    }
+
+    /**
+     * Rolls back any credential store updates made for the specified credential store, alias, and qualifier.
+     *
+     * @param credentialReferenceAD credential-reference attribute definition
+     * @param context operation context
+     * @param store name of the credential store
+     * @param alias alias in the credential store
+     * @param qualifier optional discriminator string (e.g. parent attribute or group name) to distinguish this credential reference in the operation context attachment map when multiple credential references exist for the resource address
+     */
+    public static void rollbackCredentialStoreUpdate(AttributeDefinition credentialReferenceAD, OperationContext context, String store, String alias, String qualifier) {
         try {
             Map<String, CredentialStoreUpdateInfo> credentialStoreUpdateInfoMap = context.getAttachment(CREDENTIAL_STORE_UPDATE_INFO);
-            CredentialStoreUpdateInfo credentialStoreUpdateInfo = credentialStoreUpdateInfoMap != null ? credentialStoreUpdateInfoMap.get(getAttachmentMapKey(context, credentialReferenceAD.getName())) : null;
+            CredentialStoreUpdateInfo credentialStoreUpdateInfo = credentialStoreUpdateInfoMap != null ? credentialStoreUpdateInfoMap.get(getAttachmentMapKey(context, qualifier, credentialReferenceAD.getName())) : null;
             if (store != null && credentialStoreUpdateInfo != null && credentialStoreUpdateInfo.getClearText() != null) {
                 final String credentialStoreCapabilityName = RuntimeCapability.buildDynamicCapabilityName(CREDENTIAL_STORE_CAPABILITY, store);
                 final ServiceName credentialStoreServiceName = context.getCapabilityServiceName(credentialStoreCapabilityName, CredentialStore.class);
@@ -671,7 +736,33 @@ public final class CredentialReference {
         }
     }
 
+    /**
+     * Handles updates to a specified credential-reference attribute value during the model stage of an operation.
+     * If a clear-text secret is being stored into a credential store, removes the clear-text from the persistent model and stores it in
+     * the operation context attachment map.
+     *
+     * @param context operation context
+     * @param credentialReference the credential-reference ModelNode value
+     * @param credentialReferenceAttributeName name of the credential-reference attribute
+     * @throws OperationFailedException if validation or resolution fails
+     */
     public static void handleCredentialReferenceUpdate(OperationContext context, ModelNode credentialReference, String credentialReferenceAttributeName) throws OperationFailedException {
+        handleCredentialReferenceUpdate(context, credentialReference, credentialReferenceAttributeName, null);
+    }
+
+    /**
+     * Handles updates to a specified credential-reference attribute value during the model stage of an operation, using a qualifier
+     * to disambiguate multiple or nested credential references on the same resource address.
+     * If a clear-text secret is being stored into a credential store, removes the clear-text from the persistent model and stores it in
+     * the operation context attachment map.
+     *
+     * @param context operation context
+     * @param credentialReference the credential-reference ModelNode value
+     * @param credentialReferenceAttributeName name of the credential-reference attribute
+     * @param qualifier optional discriminator string (e.g. parent attribute or group name) to distinguish this credential reference in the operation context attachment map when multiple credential references exist for the resource address
+     * @throws OperationFailedException if validation or resolution fails
+     */
+    public static void handleCredentialReferenceUpdate(OperationContext context, ModelNode credentialReference, String credentialReferenceAttributeName, String qualifier) throws OperationFailedException {
         final String credentialStoreName;
         final String credentialType;
         final String secret;
@@ -704,15 +795,45 @@ public final class CredentialReference {
                     credentialStoreUpdateInfoMap = Collections.synchronizedMap(new HashMap<>());
                     context.attach(CREDENTIAL_STORE_UPDATE_INFO, credentialStoreUpdateInfoMap);
                 }
-                credentialStoreUpdateInfoMap.put(getAttachmentMapKey(context, credentialReferenceAttributeName), new CredentialStoreUpdateInfo(secret));
+                credentialStoreUpdateInfoMap.put(getAttachmentMapKey(context, qualifier, credentialReferenceAttributeName), new CredentialStoreUpdateInfo(secret));
                 credentialReference.get(CLEAR_TEXT).set(new ModelNode());
             }
         }
     }
 
+    /**
+     * Applies credential reference updates to the runtime credential store during {@code applyUpdateToRuntime} / stage RUNTIME of an operation.
+     *
+     * @param context operation context
+     * @param operation operation model node
+     * @param resolvedValue the resolved attribute value
+     * @param currentValue the current attribute value before the operation
+     * @param attributeName name of the credential-reference attribute
+     * @return {@code true} if the attribute value changed and requires service reload or restart
+     * @throws OperationFailedException if an error occurs updating the credential store
+     */
     public static boolean applyCredentialReferenceUpdateToRuntime(OperationContext context, ModelNode operation,
                                                                   ModelNode resolvedValue, ModelNode currentValue,
                                                                   String attributeName) throws OperationFailedException {
+        return applyCredentialReferenceUpdateToRuntime(context, operation, resolvedValue, currentValue, attributeName, null);
+    }
+
+    /**
+     * Applies credential reference updates to the runtime credential store during {@code applyUpdateToRuntime} / stage RUNTIME of an operation,
+     * using a qualifier to disambiguate multiple or nested credential references on the same resource address.
+     *
+     * @param context operation context
+     * @param operation operation model node
+     * @param resolvedValue the resolved attribute value
+     * @param currentValue the current attribute value before the operation
+     * @param attributeName name of the credential-reference attribute
+     * @param qualifier optional discriminator string (e.g. parent attribute or group name) to distinguish this credential reference in the operation context attachment map when multiple credential references exist for the resource address
+     * @return {@code true} if the attribute value changed and requires service reload or restart
+     * @throws OperationFailedException if an error occurs updating the credential store
+     */
+    public static boolean applyCredentialReferenceUpdateToRuntime(OperationContext context, ModelNode operation,
+                                                                  ModelNode resolvedValue, ModelNode currentValue,
+                                                                  String attributeName, String qualifier) throws OperationFailedException {
         if (resolvedValue.isDefined()) {
             final String store = CredentialReference.credentialReferencePartAsStringIfDefined(resolvedValue, STORE);
             final String alias = CredentialReference.credentialReferencePartAsStringIfDefined(resolvedValue, ALIAS);
@@ -724,7 +845,8 @@ public final class CredentialReference {
                 final CredentialStore credentialStore = getCredentialStore(context.getServiceRegistry(true), credentialStoreServiceName);
                 try {
                     Map<String, CredentialStoreUpdateInfo> credentialStoreUpdateInfoMap = context.getAttachment(CREDENTIAL_STORE_UPDATE_INFO);
-                    CredentialStoreUpdateInfo credentialStoreUpdateInfo = credentialStoreUpdateInfoMap.get(getAttachmentMapKey(context, attributeName));
+                    CredentialStoreUpdateInfo credentialStoreUpdateInfo = credentialStoreUpdateInfoMap != null
+                            ? credentialStoreUpdateInfoMap.get(getAttachmentMapKey(context, qualifier, attributeName)) : null;
                     updateCredentialStore(credentialStore, alias, secret, context.getResult(), credentialStoreUpdateInfo);
                 } catch (CredentialStoreException e) {
                     throw new OperationFailedException(e);
@@ -747,11 +869,11 @@ public final class CredentialReference {
         return getAttachmentMapKey(context, null, credentialReferenceAttributeName);
     }
 
-    private static String getAttachmentMapKey(OperationContext context, String keySuffix, String credentialReferenceAttributeName) {
+    private static String getAttachmentMapKey(OperationContext context, String qualifier, String credentialReferenceAttributeName) {
         StringBuilder sb = new StringBuilder();
         sb.append(context.getCurrentAddress().toPathStyleString().replaceFirst("/", "").replace("/", KEY_DELIMITER));
-        if (keySuffix != null) {
-            sb.append(KEY_DELIMITER).append(keySuffix);
+        if (qualifier != null) {
+            sb.append(KEY_DELIMITER).append(qualifier);
         }
         sb.append(KEY_DELIMITER).append(credentialReferenceAttributeName);
         return sb.toString();
