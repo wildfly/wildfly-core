@@ -37,8 +37,7 @@
         </dependency>
 
         <!-- Dependency for JSonP API and Impl for Jakarta EE 8. We still need this artifact for
-             internal.javax.json.api.ee8 Jboss module used by org.wildfly.event.logger and
-             org.jboss.logmanager JBoss modules
+             internal.javax.json.api.ee8 JBoss module used by the org.wildfly.event.logger JBoss module
         -->
         <dependency>
             <groupId>org.glassfish</groupId>
@@ -129,6 +128,16 @@
         <dependency>
             <groupId>io.smallrye.common</groupId>
             <artifactId>smallrye-common-os</artifactId>
+            <exclusions>
+                <exclusion>
+                    <groupId>*</groupId>
+                    <artifactId>*</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+        <dependency>
+            <groupId>io.smallrye.common</groupId>
+            <artifactId>smallrye-common-ref</artifactId>
             <exclusions>
                 <exclusion>
                     <groupId>*</groupId>
@@ -776,6 +785,11 @@
                     <artifactId>jboss-jacc-api_1.5_spec</artifactId>
                 </exclusion>
             </exclusions>
+        </dependency>
+
+        <dependency>
+            <groupId>org.wildfly.core</groupId>
+            <artifactId>wildfly-logmanager</artifactId>
         </dependency>
 
         <dependency>

@@ -71,6 +71,8 @@ public class LayersTestCase {
             // Not currently used WildFly Core; only full WF
             "org.jboss.as.threads",
             "org.wildfly.event.logger",
+            // Only used by org.wildfly.event.logger
+            "internal.javax.json.api.ee8",
             // Special support status -- wildfly-elytron-http-stateful-basic
             "org.wildfly.security.http.sfbasic",
             // Model-only extension that is not configured by default in our configuration, and we do not provision
