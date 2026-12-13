@@ -275,18 +275,21 @@ public class MBeanServerAuditLogRecordFormatter implements MBeanServer {
     }
 
     @Override
+    @Deprecated(since = "1.0", forRemoval = true)
     public ObjectInputStream deserialize(ObjectName name, byte[] data) {
         log(readOnly, DESERIALIZE, DESERIALIZE_SIG1, name, data);
         return null;
     }
 
     @Override
+    @Deprecated(since = "1.0", forRemoval = true)
     public ObjectInputStream deserialize(String className, byte[] data) {
         log(readOnly, DESERIALIZE, DESERIALIZE_SIG2, className, data);
         return null;
     }
 
     @Override
+    @Deprecated(since = "1.0", forRemoval = true)
     public ObjectInputStream deserialize(String className, ObjectName loaderName, byte[] data) {
         log(readOnly, DESERIALIZE, DESERIALIZE_SIG3, className, loaderName, data);
         return null;

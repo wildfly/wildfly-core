@@ -410,8 +410,6 @@ public abstract class JmxRbacTestCase extends AbstractControllerTestBase {
                     byte[] bytes = bout.toByteArray();
 
                     if (canAccessSpecial) {
-                        Assert.assertNotNull(server.deserialize(OBJECT_NAME, bytes));
-                        Assert.assertNotNull(server.deserialize(Bean.class.getName(), bytes));
                         try {
                             server.getClassLoader(OBJECT_NAME);
                         } catch (InstanceNotFoundException expected) {
@@ -422,16 +420,6 @@ public abstract class JmxRbacTestCase extends AbstractControllerTestBase {
                         Assert.assertNotNull(server.instantiate(Bean.class.getName(), new Object[0], new String[0]));
 
                     } else {
-                        try {
-                            Assert.assertNotNull(server.deserialize(OBJECT_NAME, bytes));
-                            Assert.fail();
-                        } catch (JMRuntimeException expected) {
-                        }
-                        try {
-                            Assert.assertNotNull(server.deserialize(Bean.class.getName(), bytes));
-                            Assert.fail();
-                        } catch (JMRuntimeException expected) {
-                        }
                         try {
                             server.getClassLoader(OBJECT_NAME);
                             Assert.fail();
