@@ -46,6 +46,7 @@ import org.jboss.as.jmx.logging.JmxLogger;
  */
 public class BlockingNotificationMBeanServer implements MBeanServer {
 
+    private static final boolean DESERIALIZATION_FORBIDDEN = Runtime.version().feature() > 27;
     private MBeanServer mbs;
     private final String resolvedDomain;
     private final String expressionsDomain;
@@ -260,17 +261,29 @@ public class BlockingNotificationMBeanServer implements MBeanServer {
     }
 
     @Override
+    @Deprecated(since = "1.0", forRemoval = true)
     public ObjectInputStream deserialize(ObjectName name, byte[] data) throws OperationsException {
+        if (DESERIALIZATION_FORBIDDEN) {
+            throw new UnsupportedOperationException(); // deserialize() methods are not supported since JDK 28 and above
+        }
         return mbs.deserialize(name, data);
     }
 
     @Override
+    @Deprecated(since = "1.0", forRemoval = true)
     public ObjectInputStream deserialize(String className, byte[] data) throws OperationsException, ReflectionException {
+        if (DESERIALIZATION_FORBIDDEN) {
+            throw new UnsupportedOperationException(); // deserialize() methods are not supported since JDK 28 and above
+        }
         return mbs.deserialize(className, data);
     }
 
     @Override
+    @Deprecated(since = "1.0", forRemoval = true)
     public ObjectInputStream deserialize(String className, ObjectName loaderName, byte[] data) throws OperationsException, ReflectionException {
+        if (DESERIALIZATION_FORBIDDEN) {
+            throw new UnsupportedOperationException(); // deserialize() methods are not supported since JDK 28 and above
+        }
         return mbs.deserialize(className, loaderName, data);
     }
 

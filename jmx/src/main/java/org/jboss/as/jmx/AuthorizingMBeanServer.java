@@ -36,6 +36,7 @@ import javax.management.loading.ClassLoaderRepository;
  */
 public final class AuthorizingMBeanServer implements MBeanServer {
 
+    private static final boolean DESERIALIZATION_FORBIDDEN = Runtime.version().feature() > 27;
     private static final ThreadLocal<Boolean> AUTHORIZING = new ThreadLocal<Boolean>() {
 
         @Override
@@ -414,7 +415,11 @@ public final class AuthorizingMBeanServer implements MBeanServer {
 
     @SuppressWarnings("deprecation")
     @Override
+    @Deprecated(since = "1.0", forRemoval = true)
     public ObjectInputStream deserialize(ObjectName name, byte[] data) throws InstanceNotFoundException, OperationsException {
+        if (DESERIALIZATION_FORBIDDEN) {
+            throw new UnsupportedOperationException(); // deserialize() methods are not supported since JDK 28 and above
+        }
         Boolean originalValue = AUTHORIZING.get();
         try {
             AUTHORIZING.set(Boolean.TRUE);
@@ -426,7 +431,11 @@ public final class AuthorizingMBeanServer implements MBeanServer {
 
     @SuppressWarnings("deprecation")
     @Override
+    @Deprecated(since = "1.0", forRemoval = true)
     public ObjectInputStream deserialize(String className, byte[] data) throws OperationsException, ReflectionException {
+        if (DESERIALIZATION_FORBIDDEN) {
+            throw new UnsupportedOperationException(); // deserialize() methods are not supported since JDK 28 and above
+        }
         Boolean originalValue = AUTHORIZING.get();
         try {
             AUTHORIZING.set(Boolean.TRUE);
@@ -438,8 +447,12 @@ public final class AuthorizingMBeanServer implements MBeanServer {
 
     @SuppressWarnings("deprecation")
     @Override
+    @Deprecated(since = "1.0", forRemoval = true)
     public ObjectInputStream deserialize(String className, ObjectName loaderName, byte[] data)
             throws InstanceNotFoundException, OperationsException, ReflectionException {
+        if (DESERIALIZATION_FORBIDDEN) {
+            throw new UnsupportedOperationException(); // deserialize() methods are not supported since JDK 28 and above
+        }
         Boolean originalValue = AUTHORIZING.get();
         try {
             AUTHORIZING.set(Boolean.TRUE);
