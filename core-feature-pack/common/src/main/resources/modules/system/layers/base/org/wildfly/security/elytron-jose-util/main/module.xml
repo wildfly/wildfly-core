@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<!--
+  ~ Copyright The WildFly Authors
+  ~ SPDX-License-Identifier: Apache-2.0
+  -->
+<module xmlns="urn:jboss:module:1.9" name="org.wildfly.security.elytron-jose-util">
+    <properties>
+        <property name="jboss.api" value="private"/>
+    </properties>
+
+    <resources>
+        <artifact name="${org.wildfly.security:wildfly-elytron-jose-util}"/>
+    </resources>
+
+    <dependencies>
+        <!-- WildFly supplies an override with required Jackson dependencies. -->
+        <module name="com.fasterxml.jackson.core.jackson-annotations" optional="true"/>
+        <module name="com.fasterxml.jackson.core.jackson-core" optional="true"/>
+        <module name="com.fasterxml.jackson.core.jackson-databind" optional="true"/>
+        <module name="org.jboss.logging"/>
+    </dependencies>
+</module>
