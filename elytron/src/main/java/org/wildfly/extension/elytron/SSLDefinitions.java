@@ -356,6 +356,13 @@ class SSLDefinitions {
             .setRestartAllServices()
             .build();
 
+    static final SimpleAttributeDefinition ACCEPT_OCSP_STAPLING = new SimpleAttributeDefinitionBuilder(ElytronDescriptionConstants.ACCEPT_OCSP_STAPLING, ModelType.BOOLEAN, true)
+            .setAllowExpression(true)
+            .setDefaultValue(ModelNode.FALSE)
+            .setRestartAllServices()
+            .setStability(Stability.PREVIEW)
+            .build();
+
     static final SimpleAttributeDefinition SOFT_FAIL = new SimpleAttributeDefinitionBuilder(ElytronDescriptionConstants.SOFT_FAIL, ModelType.BOOLEAN, true)
             .setDefaultValue(ModelNode.FALSE)
             .setRequired(false)
@@ -713,7 +720,7 @@ class SSLDefinitions {
                 .setRestartAllServices()
                 .build();
 
-        AttributeDefinition[] attributes = new AttributeDefinition[]{ALGORITHM, providersDefinition, PROVIDER_NAME, keystoreDefinition, ALIAS_FILTER, CERTIFICATE_REVOCATION_LIST, CERTIFICATE_REVOCATION_LISTS, OCSP, SOFT_FAIL, ONLY_LEAF_CERT, MAXIMUM_CERT_PATH};
+        AttributeDefinition[] attributes = new AttributeDefinition[]{ALGORITHM, providersDefinition, PROVIDER_NAME, keystoreDefinition, ALIAS_FILTER, CERTIFICATE_REVOCATION_LIST, CERTIFICATE_REVOCATION_LISTS, OCSP, ACCEPT_OCSP_STAPLING, SOFT_FAIL, ONLY_LEAF_CERT, MAXIMUM_CERT_PATH};
 
         DoohickeyAddHandler<TrustManager> add = new DoohickeyAddHandler<TrustManager>(TRUST_MANAGER_RUNTIME_CAPABILITY, TRUST_MANAGER_API_CAPABILITY) {
 
@@ -731,6 +738,8 @@ class SSLDefinitions {
                     private volatile ModelNode ocspNode;
                     private volatile ModelNode multipleCrlsNode;
                     private volatile boolean hasRevocation;
+                    private volatile boolean acceptOcspStapling;
+                    private volatile Stability stability;
                     // Revocation fields
                     private volatile boolean softFail;
                     private volatile boolean onlyLeafCert;
@@ -750,7 +759,9 @@ class SSLDefinitions {
                         providerLoader = providersDefinition.resolveModelAttribute(context, model).asStringOrNull();
                         keyStoreName = keystoreDefinition.resolveModelAttribute(context, model).asStringOrNull();
                         aliasFilter = ALIAS_FILTER.resolveModelAttribute(context, model).asStringOrNull();
-                        hasRevocation = model.hasDefined(CERTIFICATE_REVOCATION_LIST.getName())
+                        stability = context.getStability();
+                        acceptOcspStapling = ACCEPT_OCSP_STAPLING.resolveModelAttribute(context, model).asBoolean();
+                        hasRevocation = acceptOcspStapling || model.hasDefined(CERTIFICATE_REVOCATION_LIST.getName())
                                 || model.hasDefined(OCSP.getName())
                                 || model.hasDefined(CERTIFICATE_REVOCATION_LISTS.getName());
                         if (hasRevocation) {
@@ -969,6 +980,7 @@ class SSLDefinitions {
 
                         X509RevocationTrustManager.Builder builder = X509RevocationTrustManager.builder();
                         builder.setResponderURI(responderUri);
+                        setAcceptOcspStapling(builder, acceptOcspStapling, stability);
                         builder.setSoftFail(softFail);
                         builder.setOnlyEndEntity(onlyLeafCert);
                         if (maxCertPath != null) builder.setMaxCertPath(maxCertPath.intValue());
@@ -1904,6 +1916,51 @@ class SSLDefinitions {
         protected abstract void performRuntime(ModelNode result, ModelNode operation, SSLContext sslContext) throws OperationFailedException;
 
         protected abstract ServiceUtil<SSLContext> getSSLContextServiceUtil();
+    }
+
+    /**
+     * {@code X509RevocationTrustManager.Builder.setAcceptOCSPStapling(boolean)} is a preview feature, so WildFly Elytron
+     * omits it when built with a stability level of {@code DEFAULT}. This project could be built against, or run with, that
+     * reduced API so the method is looked up reflectively rather than called directly.
+     * {@code null} if the method is not available.
+     */
+    private static final Method SET_ACCEPT_OCSP_STAPLING = findSetAcceptOcspStapling();
+
+    private static Method findSetAcceptOcspStapling() {
+        try {
+            return X509RevocationTrustManager.Builder.class.getMethod("setAcceptOCSPStapling", boolean.class);
+        } catch (NoSuchMethodException e) {
+            ROOT_LOGGER.debug("X509RevocationTrustManager.Builder.setAcceptOCSPStapling(boolean) is not available.", e);
+            return null;
+        }
+    }
+
+    /**
+     * Set whether OCSP stapling is accepted on the {@code builder}.
+     *
+     * <p>If the installed WildFly Elytron does not provide the method:
+     * <ul>
+     * <li>At {@link Stability#PREVIEW} or higher this is an error, the feature is expected to be available so the
+     * versions are out of sync.</li>
+     * <li>At {@link Stability#COMMUNITY} or {@link Stability#DEFAULT} the attribute is not exposed, so {@code false} is
+     * the only expected value and there is nothing to do. {@code true} is an error.</li>
+     * </ul>
+     */
+    private static void setAcceptOcspStapling(X509RevocationTrustManager.Builder builder, boolean accept, Stability stability) throws StartException {
+        if (SET_ACCEPT_OCSP_STAPLING == null) {
+            if (stability.enables(Stability.PREVIEW)) {
+                throw ROOT_LOGGER.ocspStaplingNotSupportedByElytron(stability.toString());
+            }
+            if (accept) {
+                throw ROOT_LOGGER.ocspStaplingRequestedButNotSupported();
+            }
+            return;
+        }
+        try {
+            SET_ACCEPT_OCSP_STAPLING.invoke(builder, accept);
+        } catch (IllegalAccessException | InvocationTargetException e) {
+            throw new StartException(e);
+        }
     }
 
     private static BooleanSupplier getFipsSupplier() {
