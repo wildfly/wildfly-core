@@ -10,6 +10,7 @@ import static org.jboss.as.controller.PersistentResourceXMLDescription.decorator
 
 import org.jboss.as.controller.AttributeMarshaller;
 import org.jboss.as.controller.AttributeParser;
+import org.jboss.as.controller.ObjectTypeAttributeDefinition;
 import org.jboss.as.controller.PathElement;
 import org.jboss.as.controller.PersistentResourceXMLDescription;
 import org.wildfly.extension.elytron.JdbcRealmDefinition.PrincipalQueryAttributes;
@@ -111,13 +112,72 @@ class RealmParser {
 
     private final PersistentResourceXMLDescription tokenRealmParser = builder(PathElement.pathElement(ElytronDescriptionConstants.TOKEN_REALM))
             .addAttribute(TokenRealmDefinition.PRINCIPAL_CLAIM)
-            .addAttribute(TokenRealmDefinition.JwtValidatorAttributes.JWT_VALIDATOR)
-            .addAttribute(TokenRealmDefinition.OAuth2IntrospectionValidatorAttributes.OAUTH2_INTROSPECTION_VALIDATOR)
+            .addAttribute(new ObjectTypeAttributeDefinition.Builder(ElytronDescriptionConstants.JWT,
+                    TokenRealmDefinition.JwtValidatorAttributes.ISSUER,
+                    TokenRealmDefinition.JwtValidatorAttributes.AUDIENCE,
+                    TokenRealmDefinition.JwtValidatorAttributes.PUBLIC_KEY,
+                    TokenRealmDefinition.JwtValidatorAttributes.KEY_STORE,
+                    TokenRealmDefinition.JwtValidatorAttributes.CERTIFICATE,
+                    TokenRealmDefinition.SSL_CONTEXT,
+                    TokenRealmDefinition.HOSTNAME_VERIFICATION_POLICY,
+                    TokenRealmDefinition.JwtValidatorAttributes.KEY_MAP)
+                    .build())
+            .addAttribute(new ObjectTypeAttributeDefinition.Builder(ElytronDescriptionConstants.OAUTH2_INTROSPECTION,
+                    TokenRealmDefinition.OAuth2IntrospectionValidatorAttributes.CLIENT_ID,
+                    TokenRealmDefinition.OAuth2IntrospectionValidatorAttributes.CLIENT_SECRET,
+                    TokenRealmDefinition.OAuth2IntrospectionValidatorAttributes.INTROSPECTION_URL,
+                    TokenRealmDefinition.SSL_CONTEXT,
+                    TokenRealmDefinition.HOSTNAME_VERIFICATION_POLICY)
+                    .build())
             .build();
 
-    private final PersistentResourceXMLDescription tokenRealmParser_19_0_community =
-        builder(PathElement.pathElement(ElytronDescriptionConstants.TOKEN_REALM))
-            .addAttributes(TokenRealmDefinition.ATTRIBUTES)
+    private final PersistentResourceXMLDescription tokenRealmParser_19_0_community = builder(PathElement.pathElement(ElytronDescriptionConstants.TOKEN_REALM))
+            .addAttribute(TokenRealmDefinition.PRINCIPAL_CLAIM)
+            .addAttribute(new ObjectTypeAttributeDefinition.Builder(ElytronDescriptionConstants.JWT,
+                    TokenRealmDefinition.JwtValidatorAttributes.ISSUER,
+                    TokenRealmDefinition.JwtValidatorAttributes.AUDIENCE,
+                    TokenRealmDefinition.JwtValidatorAttributes.PUBLIC_KEY,
+                    TokenRealmDefinition.JwtValidatorAttributes.KEY_STORE,
+                    TokenRealmDefinition.JwtValidatorAttributes.CERTIFICATE,
+                    TokenRealmDefinition.SSL_CONTEXT,
+                    TokenRealmDefinition.HOSTNAME_VERIFICATION_POLICY,
+                    TokenRealmDefinition.JwtValidatorAttributes.KEY_MAP)
+                    .build())
+            .addAttribute(new ObjectTypeAttributeDefinition.Builder(ElytronDescriptionConstants.OAUTH2_INTROSPECTION,
+                    TokenRealmDefinition.OAuth2IntrospectionValidatorAttributes.CLIENT_ID,
+                    TokenRealmDefinition.OAuth2IntrospectionValidatorAttributes.CLIENT_SECRET,
+                    TokenRealmDefinition.OAuth2IntrospectionValidatorAttributes.INTROSPECTION_URL,
+                    TokenRealmDefinition.SSL_CONTEXT,
+                    TokenRealmDefinition.HOSTNAME_VERIFICATION_POLICY)
+                    .build())
+            .addAttribute(TokenRealmDefinition.PRINCIPAL_TRANSFORMER)
+            .build();
+
+    private final PersistentResourceXMLDescription tokenRealmParser_19_0_preview = builder(PathElement.pathElement(ElytronDescriptionConstants.TOKEN_REALM))
+            .addAttribute(TokenRealmDefinition.PRINCIPAL_CLAIM)
+            .addAttribute(new ObjectTypeAttributeDefinition.Builder(ElytronDescriptionConstants.JWT,
+                    TokenRealmDefinition.JwtValidatorAttributes.ISSUER,
+                    TokenRealmDefinition.JwtValidatorAttributes.AUDIENCE,
+                    TokenRealmDefinition.JwtValidatorAttributes.PUBLIC_KEY,
+                    TokenRealmDefinition.JwtValidatorAttributes.KEY_STORE,
+                    TokenRealmDefinition.JwtValidatorAttributes.CERTIFICATE,
+                    TokenRealmDefinition.SSL_CONTEXT,
+                    TokenRealmDefinition.HOSTNAME_VERIFICATION_POLICY,
+                    TokenRealmDefinition.JwtValidatorAttributes.KEY_MAP,
+                    TokenRealmDefinition.CONNECTION_TIMEOUT,
+                    TokenRealmDefinition.READ_TIMEOUT,
+                    TokenRealmDefinition.JwtValidatorAttributes.ALLOWED_JKU_VALUES)
+                    .build())
+            .addAttribute(new ObjectTypeAttributeDefinition.Builder(ElytronDescriptionConstants.OAUTH2_INTROSPECTION,
+                    TokenRealmDefinition.OAuth2IntrospectionValidatorAttributes.CLIENT_ID,
+                    TokenRealmDefinition.OAuth2IntrospectionValidatorAttributes.CLIENT_SECRET,
+                    TokenRealmDefinition.OAuth2IntrospectionValidatorAttributes.INTROSPECTION_URL,
+                    TokenRealmDefinition.SSL_CONTEXT,
+                    TokenRealmDefinition.HOSTNAME_VERIFICATION_POLICY,
+                    TokenRealmDefinition.CONNECTION_TIMEOUT,
+                    TokenRealmDefinition.READ_TIMEOUT)
+                    .build())
+            .addAttribute(TokenRealmDefinition.PRINCIPAL_TRANSFORMER)
             .build();
 
     private final PersistentResourceXMLDescription cachingRealmParser = builder(PathElement.pathElement(ElytronDescriptionConstants.CACHING_REALM))
@@ -291,6 +351,23 @@ class RealmParser {
         .addChild(ldapRealmParser)
         .addChild(filesystemRealmParser_16)
         .addChild(tokenRealmParser_19_0_community)
+        .addChild(cachingRealmParser)
+        .addChild(distributedRealmParser_18)
+        .addChild(failoverRealmParser)
+        .addChild(jaasRealmParser)
+        .build();
+
+    final PersistentResourceXMLDescription realmParser_19_0_preview = decorator(ElytronDescriptionConstants.SECURITY_REALMS)
+        .addChild(aggregateRealmParser_8_0)
+        .addChild(customRealmParser)
+        .addChild(customModifiableRealmParser)
+        .addChild(identityRealmParser)
+        .addChild(jdbcRealmParser_14_0)
+        .addChild(keyStoreRealmParser)
+        .addChild(propertiesRealmParser_14_0)
+        .addChild(ldapRealmParser)
+        .addChild(filesystemRealmParser_16)
+        .addChild(tokenRealmParser_19_0_preview)
         .addChild(cachingRealmParser)
         .addChild(distributedRealmParser_18)
         .addChild(failoverRealmParser)
