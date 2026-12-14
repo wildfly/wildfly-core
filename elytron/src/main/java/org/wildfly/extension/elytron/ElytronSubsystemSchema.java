@@ -240,6 +240,9 @@ public enum ElytronSubsystemSchema implements PersistentSubsystemSchema<ElytronS
 
     private void addRealmParser(PersistentResourceXMLDescription.PersistentResourceXMLBuilder builder) {
         RealmParser realmParser = new RealmParser();
+        // since() checks both version and stability, and Preview enables Community features.
+        // Check Preview first, even though its version is lower, so a matching Community check
+        // cannot hide Preview features. Then check Community versions newest first, before Default.
         if (this.since(ElytronSubsystemSchema.VERSION_19_0_PREVIEW)) {
             builder.addChild(realmParser.realmParser_19_0_preview);
         } else if (this.since(ElytronSubsystemSchema.VERSION_20_0_COMMUNITY)) {

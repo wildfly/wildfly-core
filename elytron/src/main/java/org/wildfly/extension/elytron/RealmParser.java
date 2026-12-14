@@ -318,23 +318,6 @@ class RealmParser {
             .addChild(jaasRealmParser)
             .build();
 
-    final PersistentResourceXMLDescription realmParser_18 = decorator(ElytronDescriptionConstants.SECURITY_REALMS)
-            .addChild(aggregateRealmParser_8_0)
-            .addChild(customRealmParser)
-            .addChild(customModifiableRealmParser)
-            .addChild(identityRealmParser)
-            .addChild(jdbcRealmParser_14_0)
-            .addChild(keyStoreRealmParser)
-            .addChild(propertiesRealmParser_14_0)
-            .addChild(ldapRealmParser)
-            .addChild(filesystemRealmParser_16)
-            .addChild(tokenRealmParser)
-            .addChild(cachingRealmParser)
-            .addChild(distributedRealmParser_18)
-            .addChild(failoverRealmParser)
-            .addChild(jaasRealmParser)
-            .build();
-
     final PersistentResourceXMLDescription realmParser_19_0_community = decorator(ElytronDescriptionConstants.SECURITY_REALMS)
             .addChild(aggregateRealmParser_8_0)
             .addChild(customRealmParser)
@@ -350,6 +333,25 @@ class RealmParser {
             .addChild(distributedRealmParser_18)
             .addChild(failoverRealmParser)
             .addChild(jaasRealmParser)
+            .build();
+
+    // Current descriptiosn below - Preview / Community / Default currently supported.
+
+    final PersistentResourceXMLDescription realmParser_19_0_preview = decorator(ElytronDescriptionConstants.SECURITY_REALMS)
+            .addChild(aggregateRealmParser_8_0)
+            .addChild(customRealmParser_20_0_community)
+            .addChild(customModifiableRealmParser_20_0_community)
+            .addChild(identityRealmParser)
+            .addChild(jdbcRealmParser_20_0_community)
+            .addChild(keyStoreRealmParser)
+            .addChild(propertiesRealmParser_20_0_community)
+            .addChild(ldapRealmParser_20_0_community)
+            .addChild(filesystemRealmParser_20_0_community)
+            .addChild(tokenRealmParser_19_0_preview)
+            .addChild(cachingRealmParser_20_0_community)
+            .addChild(distributedRealmParser_20_0_community)
+            .addChild(failoverRealmParser_20_0_community)
+            .addChild(jaasRealmParser_20_0_community)
             .build();
 
     final PersistentResourceXMLDescription realmParser_20_0_community = decorator(ElytronDescriptionConstants.SECURITY_REALMS)
@@ -369,21 +371,21 @@ class RealmParser {
             .addChild(jaasRealmParser_20_0_community)
             .build();
 
-    final PersistentResourceXMLDescription realmParser_19_0_preview = decorator(ElytronDescriptionConstants.SECURITY_REALMS)
+    final PersistentResourceXMLDescription realmParser_18 = decorator(ElytronDescriptionConstants.SECURITY_REALMS)
             .addChild(aggregateRealmParser_8_0)
-            .addChild(customRealmParser_20_0_community)
-            .addChild(customModifiableRealmParser_20_0_community)
+            .addChild(customRealmParser)
+            .addChild(customModifiableRealmParser)
             .addChild(identityRealmParser)
-            .addChild(jdbcRealmParser_20_0_community)
+            .addChild(jdbcRealmParser_14_0)
             .addChild(keyStoreRealmParser)
-            .addChild(propertiesRealmParser_20_0_community)
-            .addChild(ldapRealmParser_20_0_community)
-            .addChild(filesystemRealmParser_20_0_community)
-            .addChild(tokenRealmParser_19_0_preview)
-            .addChild(cachingRealmParser_20_0_community)
-            .addChild(distributedRealmParser_20_0_community)
-            .addChild(failoverRealmParser_20_0_community)
-            .addChild(jaasRealmParser_20_0_community)
+            .addChild(propertiesRealmParser_14_0)
+            .addChild(ldapRealmParser)
+            .addChild(filesystemRealmParser_16)
+            .addChild(tokenRealmParser)
+            .addChild(cachingRealmParser)
+            .addChild(distributedRealmParser_18)
+            .addChild(failoverRealmParser)
+            .addChild(jaasRealmParser)
             .build();
 
     RealmParser() {
