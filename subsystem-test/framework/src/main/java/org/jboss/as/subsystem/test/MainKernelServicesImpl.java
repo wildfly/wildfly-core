@@ -20,6 +20,7 @@ import java.io.InputStream;
 import java.util.Collections;
 import java.util.Map;
 import java.util.Properties;
+import java.util.function.Consumer;
 
 import org.jboss.as.controller.ModelController;
 import org.jboss.as.controller.ModelVersion;
@@ -129,6 +130,16 @@ class MainKernelServicesImpl extends AbstractKernelServicesImpl {
         op.get(INCLUDE_DEFAULTS).set(includeDefaults);
         ModelNode response = internalExecute(op, new ReadTransformedResourceOperation(getTransformersRegistry(), getCoreModelVersionByLegacyModelVersion(modelVersion), modelVersion));
         return ModelTestUtils.checkResultAndGetContents(response);
+    }
+
+    @Override
+    public ModelNode readTransformedModel(ModelVersion modelVersion, boolean includeDefaults, Consumer<String> warningConsumer) {
+        if (warningConsumer == null) {
+            return readTransformedModel(modelVersion, includeDefaults);
+        }
+        try (TransformationWarningLogHandler.Registration ignored = TransformationWarningLogHandler.attach(warningConsumer)) {
+            return readTransformedModel(modelVersion, includeDefaults);
+        }
     }
 
     /**

@@ -60,6 +60,7 @@ public enum ElytronSubsystemSchema implements PersistentSubsystemSchema<ElytronS
     ;
     static final Map<Stability, ElytronSubsystemSchema> CURRENT = Feature.map(EnumSet.of(VERSION_19_0, VERSION_19_0_COMMUNITY, VERSION_19_0_PREVIEW));
 
+
     private final VersionedNamespace<IntVersion, ElytronSubsystemSchema> namespace;
 
     ElytronSubsystemSchema(int major) {

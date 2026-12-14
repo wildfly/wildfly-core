@@ -13,6 +13,8 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.ArrayList;
+import java.util.List;
 
 import org.jboss.as.controller.ModelVersion;
 import org.jboss.as.controller.PathAddress;
@@ -100,6 +102,16 @@ public class TransformerSubsystemTestCase extends AbstractSubsystemBaseTest {
         Assert.assertEquals("This is only a test", legacySubsystem.get("test-attribute").asString());
         Assert.assertTrue(legacySubsystem.hasDefined("element"));
         Assert.assertTrue(legacySubsystem.get("element").hasDefined("renamed"));
+
+        List<String> warnings = new ArrayList<>();
+        ModelNode transformedModel = mainServices.readTransformedModel(oldVersion, warnings::add);
+        Assert.assertNotNull(transformedModel);
+        Assert.assertEquals(1, warnings.size());
+        Assert.assertTrue("Expected warning about new-element: " + warnings.get(0), warnings.get(0).contains("new-element"));
+
+        // Verify overload with includeDefaults=true and null consumer
+        ModelNode transformedModelWithDefaults = mainServices.readTransformedModel(oldVersion, true, null);
+        Assert.assertEquals(transformedModel, transformedModelWithDefaults);
 
         checkSubsystemModelTransformation(mainServices, oldVersion);
 

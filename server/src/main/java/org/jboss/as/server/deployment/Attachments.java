@@ -74,12 +74,6 @@ public final class Attachments {
     public static final AttachmentKey<VirtualFile> DEPLOYMENT_CONTENTS = AttachmentKey.create(VirtualFile.class);
 
     /**
-     * An attachment defining a transformer of the ServiceTarget used to install a deployment unit phase.
-     */
-    @Deprecated(forRemoval = true)
-    public static final AttachmentKey<UnaryOperator<ServiceTarget>> DEPLOYMENT_UNIT_PHASE_SERVICE_TARGET_TRANSFORMER = AttachmentKey.create(UnaryOperator.class);
-
-    /**
      * An attachment defining a transformer of the ServiceInstaller used to install a deployment unit phase.
      */
     public static final AttachmentKey<UnaryOperator<ServiceInstaller>> DEPLOYMENT_UNIT_PHASE_SERVICE_INSTALLER_TRANSFORMER = AttachmentKey.create(UnaryOperator.class);

@@ -16,7 +16,6 @@ import org.jboss.as.controller.registry.ManagementResourceRegistration;
 import org.jboss.as.controller.registry.Resource;
 import org.jboss.as.server.logging.ServerLogger;
 import org.jboss.msc.service.Service;
-import org.jboss.msc.service.ServiceBuilder;
 import org.jboss.msc.service.ServiceController;
 import org.jboss.msc.service.ServiceName;
 import org.jboss.msc.service.ServiceRegistry;
@@ -42,8 +41,6 @@ public abstract class AbstractDeploymentUnitService implements Service<Deploymen
     final CapabilityServiceSupport capabilityServiceSupport;
     private final Consumer<DeploymentUnit> deploymentUnitConsumer;
     protected final String name;
-    // TODO Remove this after WF migrates to Attachments.DEPLOYMENT_UNIT_PHASE_SERVICE_INSTALLER_TRANSFORMER
-    private volatile UnaryOperator<ServiceTarget> serviceTargetTransformer = null;
     private volatile UnaryOperator<ServiceInstaller> serviceInstallerTransformer = null;
     private volatile DeploymentUnit deploymentUnit;
     private volatile StabilityMonitor monitor;
@@ -74,7 +71,6 @@ public abstract class AbstractDeploymentUnitService implements Service<Deploymen
         DeploymentUnit unit = this.deploymentUnit;
         Set<AttachmentKey<?>> initialKeys = this.getDeploymentUnitAttachmentKeys();
         initialKeys.add(Attachments.DEPLOYMENT_UNIT_PHASE_SERVICE_INSTALLER_TRANSFORMER);
-        initialKeys.add(Attachments.DEPLOYMENT_UNIT_PHASE_SERVICE_TARGET_TRANSFORMER);
         Runnable detach = new Runnable() {
             @Override
             public void run() {
@@ -101,28 +97,6 @@ public abstract class AbstractDeploymentUnitService implements Service<Deploymen
         if (this.serviceInstallerTransformer != null) {
             this.deploymentUnit.putAttachment(Attachments.DEPLOYMENT_UNIT_PHASE_SERVICE_INSTALLER_TRANSFORMER, this.serviceInstallerTransformer);
             this.serviceInstallerTransformer.apply(installer).install(context.getChildTarget());
-        } else if (this.serviceTargetTransformer != null) {
-            // TODO Remove this after WF migrates to Attachments.DEPLOYMENT_UNIT_PHASE_SERVICE_INSTALLER_TRANSFORMER
-            this.deploymentUnit.putAttachment(Attachments.DEPLOYMENT_UNIT_PHASE_SERVICE_TARGET_TRANSFORMER, this.serviceTargetTransformer);
-            ServiceName installerServiceName = this.deploymentUnit.getServiceName().append("installer");
-            new ServiceInstaller() {
-                @Override
-                public ServiceController<?> install(ServiceTarget target) {
-                    ServiceBuilder<?> builder = target.addService();
-                    builder.provides(installerServiceName);
-                    builder.setInstance(new org.jboss.msc.Service() {
-                        @Override
-                        public void start(StartContext context) {
-                            installer.install(context.getChildTarget());
-                        }
-
-                        @Override
-                        public void stop(StopContext context) {
-                        }
-                    });
-                    return builder.install();
-                }
-            }.install(this.serviceTargetTransformer.apply(context.getChildTarget()));
         } else {
             installer.install(context.getChildTarget());
         }
@@ -147,8 +121,6 @@ public abstract class AbstractDeploymentUnitService implements Service<Deploymen
         } else {
             ServerLogger.DEPLOYMENT_LOGGER.stoppedSubDeployment(name, (int) (context.getElapsedTime() / 1000000L));
         }
-        // TODO Remove this after WF migrates to Attachments.DEPLOYMENT_UNIT_PHASE_SERVICE_INSTALLER_TRANSFORMER
-        this.serviceTargetTransformer = this.deploymentUnit.getAttachment(Attachments.DEPLOYMENT_UNIT_PHASE_SERVICE_TARGET_TRANSFORMER);
         // Retain any attached transformer across restarts
         this.serviceInstallerTransformer = this.deploymentUnit.getAttachment(Attachments.DEPLOYMENT_UNIT_PHASE_SERVICE_INSTALLER_TRANSFORMER);
         //clear up all attachments

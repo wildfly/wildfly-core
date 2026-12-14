@@ -17,6 +17,7 @@ import org.jboss.as.controller.registry.ManagementResourceRegistration;
 import org.jboss.as.controller.transform.ExtensionTransformerRegistration;
 import org.jboss.as.controller.transform.SubsystemTransformerRegistration;
 import org.jboss.as.controller.transform.TransformationContext;
+import org.jboss.as.controller.transform.description.DiscardPolicy;
 import org.jboss.as.controller.transform.description.RejectAttributeChecker;
 import org.jboss.as.controller.transform.description.ResourceTransformationDescriptionBuilder;
 import org.jboss.as.controller.transform.description.TransformationDescription;
@@ -64,7 +65,7 @@ public class VersionedExtension2 extends VersionedExtensionCommon {
             // Register the transformers
             ResourceTransformationDescriptionBuilder builder = ResourceTransformationDescriptionBuilder.Factory.createSubsystemInstance();
             builder.addChildRedirection(RENAMED, VersionedExtension1.ORIGINAL);
-            builder.discardChildResource(NEW_ELEMENT);
+            builder.addChildResource(NEW_ELEMENT, (context, address) -> DiscardPolicy.DISCARD_AND_WARN);
             builder.getAttributeBuilder().addRejectCheck(new RejectAttributeChecker() {
                 @Override
                 public boolean rejectOperationParameter(PathAddress address, String attributeName, ModelNode attributeValue, ModelNode operation, TransformationContext context) {
