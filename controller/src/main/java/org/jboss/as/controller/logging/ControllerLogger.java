@@ -3911,4 +3911,7 @@ public interface ControllerLogger extends BasicLogger {
 
     @Message(id = 544, value = "The following attributes are rejected by the target model version regardless of their value: %s")
     String attributesRejectedRegardlessOfValue(Set<String> attributeNames);
+
+    @Message(id = 545, value = "Index %d is out of range for list attribute '%s' of size %d")
+    OperationFailedException indexOutOfRangeInList(int index, String attributeName, int size);
 }
