@@ -31,6 +31,7 @@ public class MapOperations {
             .build();
     public static final OperationDefinition MAP_REMOVE_DEFINITION = new SimpleOperationDefinitionBuilder("map-remove", ControllerResolver.getResolver("global"))
             .setParameters(AbstractCollectionHandler.NAME, KEY)
+            .setReplyType(ModelType.BOOLEAN)
             .build();
     public static final OperationDefinition MAP_GET_DEFINITION = new SimpleOperationDefinitionBuilder("map-get", ControllerResolver.getResolver("global"))
             .setParameters(AbstractCollectionHandler.NAME, KEY)
@@ -138,10 +139,14 @@ public class MapOperations {
 
         void updateModel(final OperationContext context, ModelNode model, AttributeDefinition attributeDefinition, ModelNode attribute) throws OperationFailedException {
             String key = KEY.resolveModelAttribute(context, model).asString();
-            attribute.remove(key);
-            if(attribute.asList().isEmpty()){
-                attribute.clear();
+            boolean removed = attribute.has(key);
+            if (removed) {
+                attribute.remove(key);
+                if (attribute.asList().isEmpty()) {
+                    attribute.clear();
+                }
             }
+            context.getResult().set(removed);
         }
     }
 }

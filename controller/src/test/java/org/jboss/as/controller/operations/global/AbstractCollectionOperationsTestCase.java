@@ -189,6 +189,39 @@ public abstract class AbstractCollectionOperationsTestCase extends AbstractContr
     }
 
     @Test
+    public void testMapRemoveRemovedResult() throws OperationFailedException {
+        executeCheckNoFailure(createOperation("add", TEST_ADDRESS));
+
+        ModelNode op = createOperation("map-put", TEST_ADDRESS);
+        op.get("name").set(MAP_ATTRIBUTE_NAME);
+        op.get("key").set("map-key1");
+        op.get("value").set("map-value1");
+        executeCheckNoFailure(op);
+        op.get("key").set("map-key2");
+        op.get("value").set("map-value2");
+        executeCheckNoFailure(op);
+
+        op = createOperation("map-remove", TEST_ADDRESS);
+        op.get("name").set(MAP_ATTRIBUTE_NAME);
+        op.get("key").set("map-key-unknown");
+        ModelNode result = executeForResult(op);
+        Assert.assertFalse(result.toString(), result.asBoolean());
+
+        Map<String, String> map = PropertiesAttributeDefinition.unwrapModel(ExpressionResolver.TEST_RESOLVER, runtimeMapAttributeValue);
+        Assert.assertEquals(2, map.size());
+        Assert.assertEquals("map-value1", map.get("map-key1"));
+        Assert.assertEquals("map-value2", map.get("map-key2"));
+
+        op.get("key").set("map-key1");
+        result = executeForResult(op);
+        Assert.assertTrue(result.toString(), result.asBoolean());
+
+        map = PropertiesAttributeDefinition.unwrapModel(ExpressionResolver.TEST_RESOLVER, runtimeMapAttributeValue);
+        Assert.assertEquals(1, map.size());
+        Assert.assertEquals("map-value2", map.get("map-key2"));
+    }
+
+    @Test
     public void testListOperations() throws OperationFailedException {
         executeCheckNoFailure(createOperation("add", TEST_ADDRESS));
 
@@ -286,6 +319,72 @@ public abstract class AbstractCollectionOperationsTestCase extends AbstractContr
         op.get("name").set(LIST_ATTRIBUTE.getName());
         op.get("value").set("one");*/
         executeCheckForFailure(op); //duplicates not allowed
+    }
+
+    @Test
+    public void testListRemoveRemovedResult() throws OperationFailedException {
+        executeCheckNoFailure(createOperation("add", TEST_ADDRESS));
+
+        ModelNode op = createOperation("list-add", TEST_ADDRESS);
+        op.get("name").set(LIST_ATTRIBUTE_NAME);
+        op.get("value").set("value1");
+        executeCheckNoFailure(op);
+        op.get("value").set("value2");
+        executeCheckNoFailure(op);
+        op.get("value").set("value3");
+        executeCheckNoFailure(op);
+
+        op = createOperation("list-remove", TEST_ADDRESS);
+        op.get("name").set(LIST_ATTRIBUTE_NAME);
+        op.get("value").set("unknown");
+        ModelNode result = executeForResult(op);
+        Assert.assertFalse(result.toString(), result.asBoolean());
+
+        List<String> list = StringListAttributeDefinition.unwrapValue(ExpressionResolver.TEST_RESOLVER, runtimeListAttributeValue);
+        Assert.assertEquals(3, list.size());
+
+        op.get("value").set("value1");
+        result = executeForResult(op);
+        Assert.assertTrue(result.toString(), result.asBoolean());
+
+        list = StringListAttributeDefinition.unwrapValue(ExpressionResolver.TEST_RESOLVER, runtimeListAttributeValue);
+        Assert.assertEquals(2, list.size());
+        Assert.assertEquals("value2", list.get(0));
+        Assert.assertEquals("value3", list.get(1));
+
+        op = createOperation("list-remove", TEST_ADDRESS);
+        op.get("name").set(LIST_ATTRIBUTE_NAME);
+        op.get("index").set(1);
+        result = executeForResult(op);
+        Assert.assertTrue(result.toString(), result.asBoolean());
+
+        list = StringListAttributeDefinition.unwrapValue(ExpressionResolver.TEST_RESOLVER, runtimeListAttributeValue);
+        Assert.assertEquals(1, list.size());
+        Assert.assertEquals("value2", list.get(0));
+    }
+
+    @Test
+    public void testListRemoveIndexOutOfRangeFails() throws OperationFailedException {
+        executeCheckNoFailure(createOperation("add", TEST_ADDRESS));
+
+        ModelNode op = createOperation("list-add", TEST_ADDRESS);
+        op.get("name").set(LIST_ATTRIBUTE_NAME);
+        op.get("value").set("value1");
+        executeCheckNoFailure(op);
+
+        op = createOperation("list-remove", TEST_ADDRESS);
+        op.get("name").set(LIST_ATTRIBUTE_NAME);
+        op.get("index").set(5);
+        ModelNode failure = executeCheckForFailure(op);
+        Assert.assertTrue(failure.toString(), failure.get("failure-description").asString().contains("WFLYCTL0545"));
+
+        op.get("index").set(-1);
+        failure = executeCheckForFailure(op);
+        Assert.assertTrue(failure.toString(), failure.get("failure-description").asString().contains("WFLYCTL0117"));
+
+        List<String> list = StringListAttributeDefinition.unwrapValue(ExpressionResolver.TEST_RESOLVER, runtimeListAttributeValue);
+        Assert.assertEquals(1, list.size());
+        Assert.assertEquals("value1", list.get(0));
     }
 
     @Test
