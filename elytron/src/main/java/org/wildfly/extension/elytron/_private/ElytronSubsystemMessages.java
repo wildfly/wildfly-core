@@ -688,6 +688,10 @@ public interface ElytronSubsystemMessages extends BasicLogger {
     @Message(id = 1094, value = "The 'accept-ocsp-stapling' attribute is set to true, but the WildFly Elytron version in use does not support OCSP stapling.")
     StartException ocspStaplingRequestedButNotSupported();
 
+    @Message(id = 1095, value = "Allowed jku values haven't been specified for token realm '%s'. Token validation will fail if the token contains a 'jku' header parameter. Configure the allowed jku values using the 'allowed-jku-values' attribute on the 'jwt' validator.")
+    @LogMessage(level = WARN)
+    void noAllowedJkuValuesSpecifiedForTokenRealmPreview(String realmName);
+
     /*
      * Expression Resolver Section
      */
