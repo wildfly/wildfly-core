@@ -171,6 +171,14 @@
                 <version>${version.javax.xml.bind.jaxb-api}</version>
                 <scope>test</scope>
             </dependency>
+            <!-- Let the JUnit BOM win the dependency tree -->
+            <dependency>
+                <groupId>org.junit</groupId>
+                <artifactId>junit-bom</artifactId>
+                <version>${version.org.junit.jupiter}</version>
+                <scope>import</scope>
+                <type>pom</type>
+            </dependency>
             <dependency>
                 <groupId>junit</groupId>
                 <artifactId>junit</artifactId>
