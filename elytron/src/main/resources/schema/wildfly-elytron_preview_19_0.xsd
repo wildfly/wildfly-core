@@ -2179,6 +2179,13 @@
                 </xs:documentation>
             </xs:annotation>
         </xs:attribute>
+        <xs:attribute name="allowed-jku-values" type="stringListType" use="optional">
+            <xs:annotation>
+                <xs:documentation>
+                    A list of strings representing the allowed jku (JWK Set URL) values. If a token contains a 'jku' header parameter, its value must match one of the allowed values specified here.
+                </xs:documentation>
+            </xs:annotation>
+        </xs:attribute>
     </xs:complexType>
 
     <xs:complexType name="oauth2IntrospectionTokenRealmValidatorType">
@@ -5110,6 +5117,17 @@
             <xs:annotation>
                 <xs:documentation>
                     Check revocation status only of leaf certificates.
+                </xs:documentation>
+            </xs:annotation>
+        </xs:attribute>
+        <xs:attribute name="accept-ocsp-stapling" type="xs:boolean" use="optional" default="false">
+            <xs:annotation>
+                <xs:documentation>
+                    Accept stapled OCSP responses when validating server certificates. Enabling this also enables
+                    revocation checking (OCSP first, CRL fallback, soft-fail false unless configured) and applies the
+                    connection's endpoint identification and algorithm constraints; it applies to every consumer of
+                    this shared trust-manager, including client certificate checks, and does not enable server-side
+                    stapling.
                 </xs:documentation>
             </xs:annotation>
         </xs:attribute>
