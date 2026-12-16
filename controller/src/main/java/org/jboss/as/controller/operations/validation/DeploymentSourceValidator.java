@@ -8,7 +8,7 @@ package org.jboss.as.controller.operations.validation;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.MalformedURLException;
-import java.net.URI;
+import java.net.URISyntaxException;
 import java.net.URL;
 import java.net.UnknownHostException;
 import java.nio.file.Files;
@@ -127,35 +127,43 @@ public final class DeploymentSourceValidator {
      *
      * @param urlSpec the URL string to validate
      * @throws OperationFailedException if the URL is rejected by any validation rule
+     *
+     * @return the validated URL to open for deployment content. For {@code file} URLs, this points to the real path if the file
+     *         exists, or to the normalized absolute path otherwise. For other schemes, this is the URL parsed from
+     *         {@code urlSpec}.
      */
-    public void validateUrl(String urlSpec) throws OperationFailedException {
+    public URL validateUrl(String urlSpec) throws OperationFailedException, MalformedURLException, URISyntaxException {
+        URL original = new URL(urlSpec);
         if (!this.isLinkLocalAddressAllowed()) {
             checkSSRF(urlSpec);
         }
 
+        String scheme = original.getProtocol();
+
         Pattern overridePattern = getOverridePattern();
         if (overridePattern != null) {
-            if (!overridePattern.matcher(urlSpec).matches()) {
+            URL urlToCheck = original;
+            if ("file".equalsIgnoreCase(scheme)) {
+                Path file = urlToPath(urlToCheck);
+                Path realPath = toRealPath(file);
+                urlToCheck = realPath.toUri().toURL();
+            }
+            if (!overridePattern.matcher(urlToCheck.toExternalForm()).matches()) {
                 throw ControllerLogger.ROOT_LOGGER.deploymentSourceUrlNotMatchingAllowPattern(urlSpec);
             }
-            return;
+            return urlToCheck;
         }
 
-        String scheme;
-        try {
-            scheme = new URL(urlSpec).getProtocol();
-        } catch (MalformedURLException e) {
-            // Cannot parse URL; let it fail downstream at url.openStream()
-            return;
-        }
         if (!DEFAULT_ALLOWED_SCHEMES.contains(scheme.toLowerCase(Locale.ENGLISH))) {
             throw ControllerLogger.ROOT_LOGGER.deploymentSourceSchemeNotAllowed(scheme,
                     String.join(", ", DEFAULT_ALLOWED_SCHEMES));
         }
 
         if ("file".equalsIgnoreCase(scheme)) {
-            checkBlockedPath(Path.of(URI.create(urlSpec)));
+            checkBlockedPath(urlToPath(original));
         }
+
+        return original;
     }
 
     /**
@@ -263,5 +271,13 @@ public final class DeploymentSourceValidator {
 
     private boolean isLinkLocalAddressAllowed() {
         return Boolean.parseBoolean(System.getProperty(PROP_ALLOW_LINK_LOCAL_ADDRESS, "false"));
+    }
+
+    private static Path urlToPath(URL url) throws OperationFailedException {
+        try {
+            return Path.of(url.toURI());
+        } catch (URISyntaxException | IllegalArgumentException e) {
+            throw ControllerLogger.ROOT_LOGGER.cannotConvertUrlToPath(url.toExternalForm());
+        }
     }
 }

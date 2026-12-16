@@ -29,7 +29,8 @@ import static org.jboss.as.server.deployment.DeploymentHandlerUtils.hasValidCont
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.net.URL;
+import java.net.MalformedURLException;
+import java.net.URISyntaxException;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -291,12 +292,14 @@ class DeploymentUploadUtil {
             message = DomainControllerLogger.ROOT_LOGGER.invalidByteStream();
         } else if (content.hasDefined(URL)) {
             final String urlSpec = content.get(URL).asString();
-            deploymentSourceValidator.validateUrl(urlSpec);
             try {
-                message = DomainControllerLogger.ROOT_LOGGER.invalidUrlStream();
-                in = new URL(urlSpec).openStream();
+                in = deploymentSourceValidator.validateUrl(urlSpec).openStream();
+            } catch (MalformedURLException e) {
+                message = DomainControllerLogger.ROOT_LOGGER.invalidUrl(urlSpec, e.toString());
+            } catch (URISyntaxException e) {
+                message = DomainControllerLogger.ROOT_LOGGER.invalidUri(urlSpec, e.toString());
             } catch (IOException e) {
-                throw createFailureException(message);
+                message = DomainControllerLogger.ROOT_LOGGER.errorObtainingUrlStream(urlSpec, e.toString());
             }
         }
         if (in == null) {
