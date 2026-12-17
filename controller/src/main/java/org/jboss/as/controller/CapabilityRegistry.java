@@ -984,8 +984,15 @@ public final class CapabilityRegistry implements ImmutableCapabilityRegistry, Po
     }
 
     @Override
+    @Deprecated
     public Set<String> getDynamicCapabilityNames(String referencedCapability,
             CapabilityScope dependentScope) {
+        return getDynamicCapabilityNames(referencedCapability, dependentScope, null);
+    }
+
+    @Override
+    public Set<String> getDynamicCapabilityNames(String referencedCapability,
+            CapabilityScope dependentScope, PathAddress dependentAddress) {
         if (referencedCapability == null || referencedCapability.isEmpty()
                 || dependentScope == null) {
             return Collections.emptySet();
@@ -1003,35 +1010,73 @@ public final class CapabilityRegistry implements ImmutableCapabilityRegistry, Po
 
         Set<String> capabilityNames = new HashSet<>();
         for (CapabilityRegistration<?> registration : getCapabilities()) {
+            String capName = registration.getCapabilityName();
             // Capability with matching name and that can be reached from the provided scope
-            if (!registration.getCapabilityName().equals(referencedCapability)
-                    && registration.getCapabilityName().startsWith(referencedCapability)
-                    && hasCapability(registration.getCapabilityName(), dependentScope)) {
-                // Keep only capabilities that match at least one of the registration point
-                for (RegistrationPoint regPoint : registration.getRegistrationPoints()) {
-                    boolean found = false;
-                    for (PathAddress pattern : possibleProviders) {
-                        if (pattern.matches(regPoint.getAddress())) {
-                            if (referencedCapability.equals("org.wildfly.security.virtual-security-domain")) {
-                                capabilityNames.add(registration.getCapabilityName().substring(referencedCapability.length() + 1));
-                                found = true;
-                                break;
-                            } else {
-                                //WFCORE-2690 we need something better for multiple dynamic parts
-                                capabilityNames.add(registration.getCapabilityName().
-                                        substring(registration.getCapabilityName().lastIndexOf(".") + 1));
-                                found = true;
-                                break;
-                            }
-                        }
-                    }
-                    if (found) {
-                        break;
-                    }
-                }
+            if (capName.equals(referencedCapability)
+                    || !capName.startsWith(referencedCapability)
+                    || !hasCapability(capName, dependentScope)) {
+                continue;
+            }
+
+            // Keep only capabilities that match at least one of the registration points
+            String dynamicName = findMatchingDynamicName(registration, referencedCapability, possibleProviders, dependentAddress);
+            if (dynamicName != null) {
+                capabilityNames.add(dynamicName);
             }
         }
         return capabilityNames;
+    }
+
+    private static String findMatchingDynamicName(CapabilityRegistration<?> registration,
+            String referencedCapability, Set<PathAddress> possibleProviders, PathAddress dependentAddress) {
+        String dynamicName = registration.getCapabilityName().substring(referencedCapability.length() + 1);
+        for (RegistrationPoint regPoint : registration.getRegistrationPoints()) {
+            PathAddress regAddress = regPoint.getAddress();
+            for (PathAddress pattern : possibleProviders) {
+                if (pattern.matches(regAddress)) {
+                    if (dependentAddress != null) {
+                        if (isAddressConflict(dependentAddress, regAddress)) {
+                            continue;
+                        }
+                        // Strip prefix segments present in the dependent address
+                        for (PathElement depElement : dependentAddress) {
+                            String depVal = depElement.getValue();
+                            if (dynamicName.startsWith(depVal + ".")) {
+                                dynamicName = dynamicName.substring(depVal.length() + 1);
+                            }
+                        }
+                    }
+                    if (regAddress.size() > 0) {
+                        String resourceName = regAddress.getLastElement().getValue();
+                        // For multi-part dynamic capabilities (e.g. "default-server.default-host" -> "default-host"
+                        // or "web.dist.v2" -> "dist.v2"), return the leaf resource name if parent prefix segments
+                        // were not stripped (e.g. dependentAddress was null or at a higher level).
+                        // Unary capabilities (e.g. "myapp.war") do not match endsWith("." + resourceName) because
+                        // dynamicName equals resourceName, safely preserving the full name without dot truncation.
+                        if (dynamicName.endsWith("." + resourceName)) {
+                            return resourceName;
+                        }
+                    }
+                    return dynamicName;
+                }
+            }
+        }
+        return null;
+    }
+
+    private static boolean isAddressConflict(PathAddress dependentAddress, PathAddress regAddress) {
+        int minLen = Math.min(dependentAddress.size(), regAddress.size());
+        for (int i = 0; i < minLen; i++) {
+            PathElement depElem = dependentAddress.getElement(i);
+            PathElement regElem = regAddress.getElement(i);
+            if (depElem.getKey().equals(regElem.getKey())) {
+                if (!depElem.isWildcard() && !regElem.isWildcard()
+                        && !depElem.getValue().equals(regElem.getValue())) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private static class ResolutionContextImpl extends CapabilityResolutionContext {

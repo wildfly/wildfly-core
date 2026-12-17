@@ -93,7 +93,19 @@ public interface ImmutableCapabilityRegistry {
      * @param referencedCapability The static name of the capability
      * @param dependentScope The scope from which the capability is referenced
      * @return A set of capabilities name. Only the dynamic part of the name is returned
+     * @deprecated Use {@link #getDynamicCapabilityNames(String, CapabilityScope, PathAddress)} instead.
      */
+    @Deprecated
     Set<String> getDynamicCapabilityNames(String referencedCapability,
             CapabilityScope dependentScope);
+
+    /**
+     * Retrieve all the capability names that the passed scope can access, relative to the dependent resource address.
+     * @param referencedCapability The static name of the capability
+     * @param dependentScope The scope from which the capability is referenced
+     * @param dependentAddress The address of the dependent resource referencing the capability, or {@code null}
+     * @return A set of capabilities name. Only the dynamic part of the name is returned
+     */
+    Set<String> getDynamicCapabilityNames(String referencedCapability,
+            CapabilityScope dependentScope, PathAddress dependentAddress);
 }

@@ -946,7 +946,7 @@ public class CapabilityRegistryTestCase extends AbstractControllerTestBase {
     }
 
     @Test
-    public void testGetCapabilities() throws OperationFailedException {
+    public void testGetCapabilities() {
         CapabilityRegistry reg = new CapabilityRegistry(false);
         reg.registerPossibleCapability(RuntimeCapability.Builder.of("org.wildfly.obj",
                 true, Object.class).build(),
@@ -961,6 +961,126 @@ public class CapabilityRegistryTestCase extends AbstractControllerTestBase {
         Set<String> result = reg.getDynamicCapabilityNames("org.wildfly.obj", CapabilityScope.GLOBAL);
         Assert.assertEquals(1, result.size());
         Assert.assertTrue(result.contains("dyn"));
+
+        PathAddress dependentAddress = PathAddress.pathAddress(new PathElement("subsystem", "java:jboss"),
+                new PathElement("dependent", "test"));
+        Set<String> resultWithAddress = reg.getDynamicCapabilityNames("org.wildfly.obj", CapabilityScope.GLOBAL, dependentAddress);
+        Assert.assertEquals(1, resultWithAddress.size());
+        Assert.assertTrue(resultWithAddress.contains("dyn"));
+    }
+
+    @Test
+    public void testDynamicCapabilityNamesUnaryWithDots() {
+        CapabilityRegistry reg = new CapabilityRegistry(false);
+        String baseCap = "org.wildfly.security.virtual-security-domain";
+        reg.registerPossibleCapability(RuntimeCapability.Builder.of(baseCap, true, Object.class).build(),
+                PathAddress.pathAddress(new PathElement("subsystem", "elytron"),
+                        new PathElement("virtual-security-domain", "*")));
+        RegistrationPoint rp = new RegistrationPoint(PathAddress.pathAddress(new PathElement("subsystem", "elytron"),
+                new PathElement("virtual-security-domain", "myapp.war")), "myapp.war");
+        RuntimeCapabilityRegistration registration = new RuntimeCapabilityRegistration(
+                RuntimeCapability.Builder.of(baseCap + ".myapp.war", true, Object.class).build(), CapabilityScope.GLOBAL, rp);
+        reg.registerCapability(registration);
+        Set<String> result = reg.getDynamicCapabilityNames(baseCap, CapabilityScope.GLOBAL);
+        Assert.assertEquals(1, result.size());
+        Assert.assertTrue(result.contains("myapp.war"));
+
+        PathAddress dependentAddress = PathAddress.pathAddress(new PathElement("subsystem", "elytron"),
+                new PathElement("security-domain", "otherDomain"));
+        Set<String> resultWithAddress = reg.getDynamicCapabilityNames(baseCap, CapabilityScope.GLOBAL, dependentAddress);
+        Assert.assertEquals(1, resultWithAddress.size());
+        Assert.assertTrue(resultWithAddress.contains("myapp.war"));
+    }
+
+    @Test
+    public void testDynamicCapabilityNamesMultiPart() {
+        CapabilityRegistry reg = new CapabilityRegistry(false);
+        String baseCap = "org.wildfly.undertow.virtual-host";
+        reg.registerPossibleCapability(RuntimeCapability.Builder.of(baseCap, true, Object.class).build(),
+                PathAddress.pathAddress(new PathElement("subsystem", "undertow"),
+                        new PathElement("server", "*"),
+                        new PathElement("host", "*")));
+        RegistrationPoint rp = new RegistrationPoint(PathAddress.pathAddress(new PathElement("subsystem", "undertow"),
+                new PathElement("server", "default-server"),
+                new PathElement("host", "default-host")), "default-host");
+        RuntimeCapabilityRegistration registration = new RuntimeCapabilityRegistration(
+                RuntimeCapability.Builder.of(baseCap + ".default-server.default-host", true, Object.class).build(), CapabilityScope.GLOBAL, rp);
+        reg.registerCapability(registration);
+        Set<String> result = reg.getDynamicCapabilityNames(baseCap, CapabilityScope.GLOBAL);
+        Assert.assertEquals(1, result.size());
+        Assert.assertTrue(result.contains("default-host"));
+
+        PathAddress dependentAddress = PathAddress.pathAddress(new PathElement("subsystem", "undertow"),
+                new PathElement("server", "default-server"));
+        Set<String> resultWithAddress = reg.getDynamicCapabilityNames(baseCap, CapabilityScope.GLOBAL, dependentAddress);
+        Assert.assertEquals(1, resultWithAddress.size());
+        Assert.assertTrue(resultWithAddress.contains("default-host"));
+
+        // From subsystem level (e.g. /subsystem=undertow:default-virtual-host)
+        PathAddress subsystemAddress = PathAddress.pathAddress(new PathElement("subsystem", "undertow"));
+        Set<String> resultFromSubsystem = reg.getDynamicCapabilityNames(baseCap, CapabilityScope.GLOBAL, subsystemAddress);
+        Assert.assertEquals(1, resultFromSubsystem.size());
+        Assert.assertTrue(resultFromSubsystem.contains("default-host"));
+    }
+
+    @Test
+    public void testDynamicCapabilityNamesMultiPartWithDotsInLastSegment() {
+        CapabilityRegistry reg = new CapabilityRegistry(false);
+        String baseCap = "org.wildfly.clustering.infinispan.cache";
+        reg.registerPossibleCapability(RuntimeCapability.Builder.of(baseCap, true, Object.class).build(),
+                PathAddress.pathAddress(new PathElement("subsystem", "infinispan"),
+                        new PathElement("cache-container", "*"),
+                        new PathElement("distributed-cache", "*")));
+        RegistrationPoint rp = new RegistrationPoint(PathAddress.pathAddress(new PathElement("subsystem", "infinispan"),
+                new PathElement("cache-container", "web"),
+                new PathElement("distributed-cache", "dist.v2")), "dist.v2");
+        RuntimeCapabilityRegistration registration = new RuntimeCapabilityRegistration(
+                RuntimeCapability.Builder.of(baseCap + ".web.dist.v2", true, Object.class).build(), CapabilityScope.GLOBAL, rp);
+        reg.registerCapability(registration);
+        // Both the 2-arg method and the 3-arg overload return "dist.v2" without truncation
+        Set<String> result = reg.getDynamicCapabilityNames(baseCap, CapabilityScope.GLOBAL);
+        Assert.assertEquals(1, result.size());
+        Assert.assertTrue(result.contains("dist.v2"));
+
+        // 3-arg method with dependentAddress properly resolves "dist.v2"
+        PathAddress dependentAddress = PathAddress.pathAddress(new PathElement("subsystem", "infinispan"),
+                new PathElement("cache-container", "web"));
+        Set<String> resultWithAddress = reg.getDynamicCapabilityNames(baseCap, CapabilityScope.GLOBAL, dependentAddress);
+        Assert.assertEquals(1, resultWithAddress.size());
+        Assert.assertTrue(resultWithAddress.contains("dist.v2"));
+
+        // Sibling container cache is registered
+        RegistrationPoint rpEjb = new RegistrationPoint(PathAddress.pathAddress(new PathElement("subsystem", "infinispan"),
+                new PathElement("cache-container", "ejb"),
+                new PathElement("distributed-cache", "dist.v3")), "dist.v3");
+        reg.registerCapability(new RuntimeCapabilityRegistration(
+                RuntimeCapability.Builder.of(baseCap + ".ejb.dist.v3", true, Object.class).build(), CapabilityScope.GLOBAL, rpEjb));
+
+        // 2-arg method returns all caches across containers (no dependent address for scoping)
+        Set<String> resultAllContainers = reg.getDynamicCapabilityNames(baseCap, CapabilityScope.GLOBAL);
+        Assert.assertEquals(2, resultAllContainers.size());
+        Assert.assertTrue(resultAllContainers.contains("dist.v2"));
+        Assert.assertTrue(resultAllContainers.contains("dist.v3"));
+
+        // 3-arg method with dependentAddress filters out sibling container caches
+        Set<String> resultWebOnly = reg.getDynamicCapabilityNames(baseCap, CapabilityScope.GLOBAL, dependentAddress);
+        Assert.assertEquals(1, resultWebOnly.size());
+        Assert.assertTrue(resultWebOnly.contains("dist.v2"));
+        Assert.assertFalse(resultWebOnly.contains("dist.v3"));
+
+        // 3-arg method with dependentAddress for ejb container filters out web container caches
+        PathAddress dependentAddressEjb = PathAddress.pathAddress(new PathElement("subsystem", "infinispan"),
+                new PathElement("cache-container", "ejb"));
+        Set<String> resultEjbOnly = reg.getDynamicCapabilityNames(baseCap, CapabilityScope.GLOBAL, dependentAddressEjb);
+        Assert.assertEquals(1, resultEjbOnly.size());
+        Assert.assertTrue(resultEjbOnly.contains("dist.v3"));
+        Assert.assertFalse(resultEjbOnly.contains("dist.v2"));
+
+        // With empty/root address, both are returned without sibling filtering
+        Set<String> resultRoot = reg.getDynamicCapabilityNames(baseCap, CapabilityScope.GLOBAL, PathAddress.EMPTY_ADDRESS);
+        Assert.assertEquals(2, resultRoot.size());
+        Assert.assertTrue(resultRoot.contains("dist.v2"));
+        Assert.assertTrue(resultRoot.contains("dist.v3"));
     }
 
     /**
