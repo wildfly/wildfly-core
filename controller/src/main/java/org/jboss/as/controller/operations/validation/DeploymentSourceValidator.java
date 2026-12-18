@@ -126,11 +126,11 @@ public final class DeploymentSourceValidator {
      * first, then the scheme check, then the blocked-path check.
      *
      * @param urlSpec the URL string to validate
-     * @throws OperationFailedException if the URL is rejected by any validation rule
      *
      * @return the validated URL to open for deployment content. For {@code file} URLs, this points to the real path if the file
      *         exists, or to the normalized absolute path otherwise. For other schemes, this is the URL parsed from
      *         {@code urlSpec}.
+     * @throws OperationFailedException if the URL is rejected by any validation rule
      */
     public URL validateUrl(String urlSpec) throws OperationFailedException, MalformedURLException, URISyntaxException {
         URL original = new URL(urlSpec);
@@ -144,11 +144,12 @@ public final class DeploymentSourceValidator {
         if (overridePattern != null) {
             URL urlToCheck = original;
             if ("file".equalsIgnoreCase(scheme)) {
-                Path file = urlToPath(urlToCheck);
+                Path file = Path.of(urlToCheck.toURI());
                 Path realPath = toRealPath(file);
                 urlToCheck = realPath.toUri().toURL();
+                urlSpec = urlToCheck.toExternalForm();
             }
-            if (!overridePattern.matcher(urlToCheck.toExternalForm()).matches()) {
+            if (!overridePattern.matcher(urlSpec).matches()) {
                 throw ControllerLogger.ROOT_LOGGER.deploymentSourceUrlNotMatchingAllowPattern(urlSpec);
             }
             return urlToCheck;
@@ -160,7 +161,8 @@ public final class DeploymentSourceValidator {
         }
 
         if ("file".equalsIgnoreCase(scheme)) {
-            checkBlockedPath(urlToPath(original));
+            Path resolved = checkBlockedPath(Path.of(original.toURI()));
+            return resolved.toUri().toURL();
         }
 
         return original;
@@ -234,8 +236,11 @@ public final class DeploymentSourceValidator {
 
     /**
      * Checks if a filesystem path is under any blocked directory tree. Uses real path resolution to defeat symlink bypass.
+     *
+     * @return If exists, the path resolved following the symlinks, otherwise the absolute and normalized path
+     * @throws OperationFailedException if the path is blocked
      */
-    private void checkBlockedPath(Path path) throws OperationFailedException {
+    private Path checkBlockedPath(Path path) throws OperationFailedException {
         Path realPath = toRealPath(path);
         for (Path blockedPath : this.blockedPaths) {
             Path realBlockedPath = toRealPath(blockedPath);
@@ -243,6 +248,7 @@ public final class DeploymentSourceValidator {
                 throw ControllerLogger.ROOT_LOGGER.deploymentSourcePathBlocked(path.toString());
             }
         }
+        return realPath;
     }
 
     private Path toRealPath(Path path) throws OperationFailedException {
@@ -271,13 +277,5 @@ public final class DeploymentSourceValidator {
 
     private boolean isLinkLocalAddressAllowed() {
         return Boolean.parseBoolean(System.getProperty(PROP_ALLOW_LINK_LOCAL_ADDRESS, "false"));
-    }
-
-    private static Path urlToPath(URL url) throws OperationFailedException {
-        try {
-            return Path.of(url.toURI());
-        } catch (URISyntaxException | IllegalArgumentException e) {
-            throw ControllerLogger.ROOT_LOGGER.cannotConvertUrlToPath(url.toExternalForm());
-        }
     }
 }
