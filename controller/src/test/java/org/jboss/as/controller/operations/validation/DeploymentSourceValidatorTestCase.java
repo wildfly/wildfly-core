@@ -6,6 +6,8 @@
 package org.jboss.as.controller.operations.validation;
 
 import java.io.IOException;
+import java.net.MalformedURLException;
+import java.net.URISyntaxException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
@@ -87,22 +89,22 @@ public class DeploymentSourceValidatorTestCase {
     // --- Scheme validation ---
 
     @Test
-    public void testHttpSchemeAllowed() throws OperationFailedException {
+    public void testHttpSchemeAllowed() throws OperationFailedException, MalformedURLException, URISyntaxException {
         standaloneValidator.validateUrl("http://127.0.0.1/app.war");
     }
 
     @Test
-    public void testHttpsSchemeAllowed() throws OperationFailedException {
+    public void testHttpsSchemeAllowed() throws OperationFailedException, MalformedURLException, URISyntaxException {
         standaloneValidator.validateUrl("https://127.0.0.1/app.war");
     }
 
     @Test
-    public void testFtpSchemeAllowed() throws OperationFailedException {
+    public void testFtpSchemeAllowed() throws OperationFailedException, MalformedURLException, URISyntaxException {
         standaloneValidator.validateUrl("ftp://username:password@hostname:21/path/to/app.war");
     }
 
     @Test
-    public void testFileSchemeAllowed() throws OperationFailedException {
+    public void testFileSchemeAllowed() throws OperationFailedException, MalformedURLException, URISyntaxException {
         standaloneValidator.validateUrl(validDeploymentWarURL);
     }
 
@@ -145,7 +147,7 @@ public class DeploymentSourceValidatorTestCase {
     }
 
     @Test
-    public void testFileUrlOutsideBlockedDirsAllowed() throws OperationFailedException {
+    public void testFileUrlOutsideBlockedDirsAllowed() throws OperationFailedException, MalformedURLException, URISyntaxException {
         standaloneValidator.validateUrl(validDeploymentWarURL);
     }
 
@@ -167,14 +169,14 @@ public class DeploymentSourceValidatorTestCase {
     }
 
     @Test
-    public void testSSRFLooopbackAddressAllowed() throws OperationFailedException {
+    public void testSSRFLooopbackAddressAllowed() throws OperationFailedException, MalformedURLException, URISyntaxException {
         standaloneValidator.validateUrl("http://127.0.0.1/deployments/app.war");
     }
 
     // --- File URL path valid ---
 
     @Test
-    public void testFileUrlValidation_outsideBlockedDirs() throws OperationFailedException {
+    public void testFileUrlValidation_outsideBlockedDirs() throws OperationFailedException, MalformedURLException, URISyntaxException {
         standaloneValidator.validateUrl(validDeploymentWarURL);
     }
 
@@ -255,7 +257,7 @@ public class DeploymentSourceValidatorTestCase {
     // --- Regex override mode ---
 
     @Test
-    public void testRegexOverrideMode_matchingUrlAllowed() throws OperationFailedException {
+    public void testRegexOverrideMode_matchingUrlAllowed() throws OperationFailedException, MalformedURLException, URISyntaxException {
         try {
             System.setProperty(DeploymentSourceValidator.PROP_ALLOW, ".*\\.war");
             standaloneValidator.validateUrl("http://127.0.0.1/app.war");
@@ -293,7 +295,7 @@ public class DeploymentSourceValidatorTestCase {
     // --- Link-local toggle ---
 
     @Test
-    public void testLinkLocalAllowedWhenPropertyTrue() throws OperationFailedException {
+    public void testLinkLocalAllowedWhenPropertyTrue() throws OperationFailedException, MalformedURLException, URISyntaxException {
         try {
             System.setProperty(DeploymentSourceValidator.PROP_ALLOW_LINK_LOCAL_ADDRESS, "true");
             standaloneValidator.validateUrl("http://169.254.169.254/latest/meta-data/iam/credentials");
@@ -319,6 +321,47 @@ public class DeploymentSourceValidatorTestCase {
             System.setProperty(DeploymentSourceValidator.PROP_ALLOW, ".*");
             Assert.assertThrows(OperationFailedException.class,
                     () -> standaloneValidator.validateUrl("http://169.254.169.254/latest/meta-data/iam/credentials"));
+        } finally {
+            System.clearProperty(DeploymentSourceValidator.PROP_ALLOW);
+        }
+    }
+
+    @Test
+    public void testRegexOverrideMode_returnsResolvedFileUrl() throws Exception {
+        Assume.assumeTrue("Symlinks not supported on this platform", symlinkToConfig != null);
+
+        // User supplied paths
+        String linkUrlAccepted = symlinkToConfig.resolve("mgmt-users.properties").toUri().toURL().toExternalForm();
+        String linkUrlRejected = symlinkToConfig.resolve("deployment.war").toUri().toURL().toExternalForm();
+
+        // Allow everything ending with .properties using the final real path
+        String allow = configDir.toRealPath().toUri().toURL().toExternalForm() + ".+[.]properties";
+
+        try {
+            System.setProperty(DeploymentSourceValidator.PROP_ALLOW, allow);
+
+            standaloneValidator.validateUrl(linkUrlAccepted).toExternalForm();
+
+            Assert.assertThrows(OperationFailedException.class, () -> standaloneValidator.validateUrl(linkUrlRejected));
+        } finally {
+            System.clearProperty(DeploymentSourceValidator.PROP_ALLOW);
+        }
+    }
+
+    @Test
+    public void testCannotByPass_usingSymLinks() throws Exception {
+        Assume.assumeTrue("Symlinks not supported on this platform", symlinkToConfig != null);
+
+        // User supplied paths
+        String linkUrlRejected = symlinkToConfig.resolve("deployment.war").toUri().toURL().toExternalForm();
+
+        // Allow what the user supplied which points to a reject real dir
+        String allow = symlinkToConfig.toRealPath().toUri().toURL().toExternalForm() + ".+[.]war";
+
+        try {
+            System.setProperty(DeploymentSourceValidator.PROP_ALLOW, allow);
+
+            Assert.assertThrows(OperationFailedException.class, () -> standaloneValidator.validateUrl(linkUrlRejected));
         } finally {
             System.clearProperty(DeploymentSourceValidator.PROP_ALLOW);
         }

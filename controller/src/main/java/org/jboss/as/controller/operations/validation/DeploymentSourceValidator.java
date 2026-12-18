@@ -8,7 +8,7 @@ package org.jboss.as.controller.operations.validation;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.MalformedURLException;
-import java.net.URI;
+import java.net.URISyntaxException;
 import java.net.URL;
 import java.net.UnknownHostException;
 import java.nio.file.Files;
@@ -126,36 +126,46 @@ public final class DeploymentSourceValidator {
      * first, then the scheme check, then the blocked-path check.
      *
      * @param urlSpec the URL string to validate
+     *
+     * @return the validated URL to open for deployment content. For {@code file} URLs, this points to the real path if the file
+     *         exists, or to the normalized absolute path otherwise. For other schemes, this is the URL parsed from
+     *         {@code urlSpec}.
      * @throws OperationFailedException if the URL is rejected by any validation rule
      */
-    public void validateUrl(String urlSpec) throws OperationFailedException {
+    public URL validateUrl(String urlSpec) throws OperationFailedException, MalformedURLException, URISyntaxException {
+        URL original = new URL(urlSpec);
         if (!this.isLinkLocalAddressAllowed()) {
             checkSSRF(urlSpec);
         }
 
+        String scheme = original.getProtocol();
+
         Pattern overridePattern = getOverridePattern();
         if (overridePattern != null) {
+            URL urlToCheck = original;
+            if ("file".equalsIgnoreCase(scheme)) {
+                Path file = Path.of(urlToCheck.toURI());
+                Path realPath = toRealPath(file);
+                urlToCheck = realPath.toUri().toURL();
+                urlSpec = urlToCheck.toExternalForm();
+            }
             if (!overridePattern.matcher(urlSpec).matches()) {
                 throw ControllerLogger.ROOT_LOGGER.deploymentSourceUrlNotMatchingAllowPattern(urlSpec);
             }
-            return;
+            return urlToCheck;
         }
 
-        String scheme;
-        try {
-            scheme = new URL(urlSpec).getProtocol();
-        } catch (MalformedURLException e) {
-            // Cannot parse URL; let it fail downstream at url.openStream()
-            return;
-        }
         if (!DEFAULT_ALLOWED_SCHEMES.contains(scheme.toLowerCase(Locale.ENGLISH))) {
             throw ControllerLogger.ROOT_LOGGER.deploymentSourceSchemeNotAllowed(scheme,
                     String.join(", ", DEFAULT_ALLOWED_SCHEMES));
         }
 
         if ("file".equalsIgnoreCase(scheme)) {
-            checkBlockedPath(Path.of(URI.create(urlSpec)));
+            Path resolved = checkBlockedPath(Path.of(original.toURI()));
+            return resolved.toUri().toURL();
         }
+
+        return original;
     }
 
     /**
@@ -226,8 +236,11 @@ public final class DeploymentSourceValidator {
 
     /**
      * Checks if a filesystem path is under any blocked directory tree. Uses real path resolution to defeat symlink bypass.
+     *
+     * @return If exists, the path resolved following the symlinks, otherwise the absolute and normalized path
+     * @throws OperationFailedException if the path is blocked
      */
-    private void checkBlockedPath(Path path) throws OperationFailedException {
+    private Path checkBlockedPath(Path path) throws OperationFailedException {
         Path realPath = toRealPath(path);
         for (Path blockedPath : this.blockedPaths) {
             Path realBlockedPath = toRealPath(blockedPath);
@@ -235,6 +248,7 @@ public final class DeploymentSourceValidator {
                 throw ControllerLogger.ROOT_LOGGER.deploymentSourcePathBlocked(path.toString());
             }
         }
+        return realPath;
     }
 
     private Path toRealPath(Path path) throws OperationFailedException {

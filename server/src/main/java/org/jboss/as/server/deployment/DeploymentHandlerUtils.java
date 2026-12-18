@@ -13,7 +13,8 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.net.URL;
+import java.net.MalformedURLException;
+import java.net.URISyntaxException;
 import java.util.List;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
@@ -86,11 +87,14 @@ public abstract class DeploymentHandlerUtils {
             }
         } else if (contentItem.hasDefined(DeploymentAttributes.CONTENT_URL.getName())) {
             final String urlSpec = DeploymentAttributes.CONTENT_URL.resolveModelAttribute(context, contentItem).asString();
-            deploymentSourceValidator.validateUrl(urlSpec);
             try {
-                in = new URL(urlSpec).openStream();
+                in = deploymentSourceValidator.validateUrl(urlSpec).openStream();
+            } catch (MalformedURLException e) {
+                throw ServerLogger.ROOT_LOGGER.invalidDeploymentURL(urlSpec, e);
+            } catch (URISyntaxException e) {
+                throw ServerLogger.ROOT_LOGGER.invalidDeploymentURI(urlSpec, e);
             } catch (IOException e) {
-                throw ServerLogger.ROOT_LOGGER.invalidStreamURL(e, urlSpec);
+                throw ServerLogger.ROOT_LOGGER.invalidStreamURL(urlSpec, e);
             }
         }
         if (in == null) {

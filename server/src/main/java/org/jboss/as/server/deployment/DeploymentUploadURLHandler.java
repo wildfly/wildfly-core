@@ -9,7 +9,7 @@ import static org.jboss.as.controller.descriptions.ModelDescriptionConstants.UPL
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.MalformedURLException;
-import java.net.URL;
+import java.net.URISyntaxException;
 
 import org.jboss.as.controller.AttributeDefinition;
 import org.jboss.as.controller.OperationContext;
@@ -17,8 +17,8 @@ import org.jboss.as.controller.OperationFailedException;
 import org.jboss.as.controller.operations.validation.DeploymentSourceValidator;
 import org.jboss.as.controller.registry.ManagementResourceRegistration;
 import org.jboss.as.repository.ContentRepository;
-import org.jboss.as.server.logging.ServerLogger;
 import org.jboss.as.server.controller.resources.DeploymentAttributes;
+import org.jboss.as.server.logging.ServerLogger;
 import org.jboss.dmr.ModelNode;
 
 /**
@@ -52,14 +52,14 @@ public class DeploymentUploadURLHandler
     protected InputStream getContentInputStream(OperationContext operationContext, ModelNode operation) throws OperationFailedException {
 
         String urlSpec = attribute.resolveModelAttribute(operationContext, operation).asString();
-        deploymentSourceValidator.validateUrl(urlSpec);
         try {
-            URL url = new URL(urlSpec);
-            return url.openStream();
+            return deploymentSourceValidator.validateUrl(urlSpec).openStream();
         } catch (MalformedURLException e) {
             throw ServerLogger.ROOT_LOGGER.invalidDeploymentURL(urlSpec, e);
+        } catch (URISyntaxException e) {
+            throw ServerLogger.ROOT_LOGGER.invalidDeploymentURI(urlSpec, e);
         } catch (IOException e) {
-            throw ServerLogger.ROOT_LOGGER.problemOpeningStreamFromDeploymentURL(urlSpec, e);
+            throw ServerLogger.ROOT_LOGGER.invalidStreamURL(urlSpec, e);
         }
     }
 
