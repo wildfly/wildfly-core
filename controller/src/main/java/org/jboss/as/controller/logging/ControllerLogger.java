@@ -3914,4 +3914,7 @@ public interface ControllerLogger extends BasicLogger {
 
     @Message(id = 545, value = "Index %d is out of range for list attribute '%s' of size %d")
     OperationFailedException indexOutOfRangeInList(int index, String attributeName, int size);
+
+    @Message(id = 546, value ="The url '%s' cannot be converted into a filesystem path")
+    OperationFailedException cannotConvertUrlToPath(String url);
 }

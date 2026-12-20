@@ -720,8 +720,8 @@ public interface ServerLogger extends BasicLogger {
     @Message(id = 95, value = "'%s' is not a valid URL")
     OperationFailedException invalidDeploymentURL(String urlSpec, @Cause MalformedURLException e);
 
-    @Message(id = 96, value = "Error obtaining input stream from URL '%s'")
-    OperationFailedException problemOpeningStreamFromDeploymentURL(String urlSpec, @Cause IOException e);
+//    @Message(id = 96, value = "Error obtaining input stream from URL '%s'")
+//    OperationFailedException problemOpeningStreamFromDeploymentURL(String urlSpec, @Cause IOException e);
 
     @Message(id = 97, value = "ServiceModuleLoader already started")
     IllegalStateException serviceModuleLoaderAlreadyStarted();
@@ -910,7 +910,7 @@ public interface ServerLogger extends BasicLogger {
     OperationFailedException invalidStreamIndex(String name, int value, int maxIndex);
 
     @Message(id = 150, value = "Cannot create input stream from URL '%s'")
-    OperationFailedException invalidStreamURL(@Cause Exception cause, String url);
+    OperationFailedException invalidStreamURL(String url, @Cause Exception cause);
 
     @Message(id = 151, value = "No bytes available at param %s")
     OperationFailedException invalidStreamBytes(String param);
@@ -1501,6 +1501,9 @@ public interface ServerLogger extends BasicLogger {
 
     @Message(id = 317, value = "Deployment name %s contains illegal path traversal sequences")
     IllegalArgumentException illegalPathTraversalInDeploymentName(String deploymentManagementName);
+
+    @Message(id = 318, value = "'%s' is not a valid URL formatted according to RFC2396 and cannot be converted to a URI")
+    OperationFailedException invalidDeploymentURI(String urlSpec, @Cause URISyntaxException e);
 
     ////////////////////////////////////////////////
     //Messages without IDs

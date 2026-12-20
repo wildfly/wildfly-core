@@ -15,6 +15,8 @@ import static org.jboss.as.controller.descriptions.ModelDescriptionConstants.URL
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.MalformedURLException;
+import java.net.URISyntaxException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -160,11 +162,14 @@ public class DeploymentOverlayContentAdd extends AbstractAddStepHandler {
             }
         } else if (operation.hasDefined(URL)) {
             final String urlSpec = operation.get(URL).asString();
-            deploymentSourceValidator.validateUrl(urlSpec);
             try {
-                in = new java.net.URL(urlSpec).openStream();
+                in = deploymentSourceValidator.validateUrl(urlSpec).openStream();
+            } catch (MalformedURLException e) {
+                throw ServerLogger.ROOT_LOGGER.invalidDeploymentURL(urlSpec, e);
+            } catch (URISyntaxException e) {
+                throw ServerLogger.ROOT_LOGGER.invalidDeploymentURI(urlSpec, e);
             } catch (IOException e) {
-                throw ServerLogger.ROOT_LOGGER.invalidStreamURL(e, urlSpec);
+                throw ServerLogger.ROOT_LOGGER.invalidStreamURL(urlSpec, e);
             }
         }
         if (in == null) {

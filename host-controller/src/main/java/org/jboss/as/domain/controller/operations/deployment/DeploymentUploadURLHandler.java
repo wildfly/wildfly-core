@@ -10,7 +10,7 @@ import static org.jboss.as.controller.descriptions.ModelDescriptionConstants.URL
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.MalformedURLException;
-import java.net.URL;
+import java.net.URISyntaxException;
 
 import org.jboss.as.controller.OperationContext;
 import org.jboss.as.controller.OperationFailedException;
@@ -58,12 +58,12 @@ extends AbstractDeploymentUploadHandler {
     protected InputStream getContentInputStream(OperationContext operationContext, ModelNode operation) throws OperationFailedException {
 
         String urlSpec = operation.get(URL).asString();
-        deploymentSourceValidator.validateUrl(urlSpec);
         try {
-            URL url = new URL(urlSpec);
-            return url.openStream();
+            return deploymentSourceValidator.validateUrl(urlSpec).openStream();
         } catch (MalformedURLException e) {
             throw new OperationFailedException(DomainControllerLogger.ROOT_LOGGER.invalidUrl(urlSpec, e.toString()));
+        } catch (URISyntaxException e) {
+            throw new OperationFailedException(DomainControllerLogger.ROOT_LOGGER.invalidUri(urlSpec, e.toString()));
         } catch (IOException e) {
             throw new OperationFailedException(DomainControllerLogger.ROOT_LOGGER.errorObtainingUrlStream(urlSpec, e.toString()));
         }

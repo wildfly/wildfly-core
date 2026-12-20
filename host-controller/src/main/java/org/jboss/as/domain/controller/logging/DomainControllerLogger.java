@@ -432,13 +432,13 @@ public interface DomainControllerLogger extends BasicLogger {
     @Message(id = 37, value = "Invalid byte stream.")
     String invalidByteStream();
 
-    /**
-     * A message indicating the url stream is invalid.
-     *
-     * @return the message.
-     */
-    @Message(id = 38, value = "Invalid url stream.")
-    String invalidUrlStream();
+//    /**
+//     * A message indicating the url stream is invalid.
+//     *
+//     * @return the message.
+//     */
+//    @Message(id = 38, value = "Invalid url stream.")
+//    String invalidUrlStream();
 
     /**
      * A message indicating that only 1 piece of content is currently supported. See JBAS-9020.
@@ -789,4 +789,7 @@ public interface DomainControllerLogger extends BasicLogger {
 
     @Message(id = 98, value = "The following servers %s are starting; execution of remote management operations is not currently available")
     OperationFailedException serverManagementUnavailableDuringBoot(String serverNames);
+
+    @Message(id = 99, value = "%s is not a valid URL formatted according to RFC2396 and cannot be converted to a URI -- %s")
+    String invalidUri(String urlSpec, String string);
 }
