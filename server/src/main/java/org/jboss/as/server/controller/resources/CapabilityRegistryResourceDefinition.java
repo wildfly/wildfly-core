@@ -166,7 +166,7 @@ public class CapabilityRegistryResourceDefinition extends SimpleResourceDefiniti
             CapabilityScope dependentScope = CapabilityScope.Factory.
                 create(context.getProcessType(),
                         address);
-            Set<String> capabilities = capabilityRegistry.getDynamicCapabilityNames(name, dependentScope);
+            Set<String> capabilities = capabilityRegistry.getDynamicCapabilityNames(name, dependentScope, address);
             for(String capability : capabilities) {
                 context.getResult().add(capability);
             }
