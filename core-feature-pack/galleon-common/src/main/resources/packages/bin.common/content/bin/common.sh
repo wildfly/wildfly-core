@@ -23,6 +23,17 @@ setPackageAvailable() {
   fi
 }
 
+setJvmOptionAvailable() {
+  # Probes a full JVM option, e.g. --enable-native-access=ALL-UNNAMED
+  # An option the JVM doesn't recognize makes it exit with an error, so check the exit status.
+  "$JAVA" "$1" -version > /dev/null 2>&1
+  if [ "$?" -eq 0 ]; then
+     JVM_OPTION_AVAILABLE=true
+  else
+     JVM_OPTION_AVAILABLE=false
+  fi
+}
+
 setDefaultModularJvmOptions() {
   DEFAULT_MODULAR_JVM_OPTIONS=`echo $* | $GREP "\--add-modules"`
   if [ "x$DEFAULT_MODULAR_JVM_OPTIONS" = "x" ]; then
@@ -65,6 +76,18 @@ setDefaultModularJvmOptions() {
     DEFAULT_MODULAR_JVM_OPTIONS="$DEFAULT_MODULAR_JVM_OPTIONS --add-opens=java.management/javax.management=ALL-UNNAMED"
     # InitialContext proxy generation requires deep reflection in javax.naming
     DEFAULT_MODULAR_JVM_OPTIONS="$DEFAULT_MODULAR_JVM_OPTIONS --add-opens=java.naming/javax.naming=ALL-UNNAMED"
+    # Allows native access (e.g. the Foreign Function & Memory API) by code on the class path without a warning
+    JVM_OPTION="--enable-native-access=ALL-UNNAMED"
+    setJvmOptionAvailable "$JVM_OPTION"
+    if [ "$JVM_OPTION_AVAILABLE" = "true" ]; then
+      DEFAULT_MODULAR_JVM_OPTIONS="$DEFAULT_MODULAR_JVM_OPTIONS $JVM_OPTION"
+    fi
+    # Allows sun.misc.Unsafe memory-access methods, which later JDKs deprecate and warn about. Only JDK 23+ knows this option
+    JVM_OPTION="--sun-misc-unsafe-memory-access=allow"
+    setJvmOptionAvailable "$JVM_OPTION"
+    if [ "$JVM_OPTION_AVAILABLE" = "true" ]; then
+      DEFAULT_MODULAR_JVM_OPTIONS="$DEFAULT_MODULAR_JVM_OPTIONS $JVM_OPTION"
+    fi
   else
     DEFAULT_MODULAR_JVM_OPTIONS=""
   fi
