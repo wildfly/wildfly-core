@@ -414,6 +414,7 @@ public final class AuthorizingMBeanServer implements MBeanServer {
 
     @SuppressWarnings("deprecation")
     @Override
+    @Deprecated(since = "1.0", forRemoval = true)
     public ObjectInputStream deserialize(ObjectName name, byte[] data) throws InstanceNotFoundException, OperationsException {
         Boolean originalValue = AUTHORIZING.get();
         try {
@@ -426,6 +427,7 @@ public final class AuthorizingMBeanServer implements MBeanServer {
 
     @SuppressWarnings("deprecation")
     @Override
+    @Deprecated(since = "1.0", forRemoval = true)
     public ObjectInputStream deserialize(String className, byte[] data) throws OperationsException, ReflectionException {
         Boolean originalValue = AUTHORIZING.get();
         try {
@@ -438,6 +440,7 @@ public final class AuthorizingMBeanServer implements MBeanServer {
 
     @SuppressWarnings("deprecation")
     @Override
+    @Deprecated(since = "1.0", forRemoval = true)
     public ObjectInputStream deserialize(String className, ObjectName loaderName, byte[] data)
             throws InstanceNotFoundException, OperationsException, ReflectionException {
         Boolean originalValue = AUTHORIZING.get();

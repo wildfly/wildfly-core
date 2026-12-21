@@ -260,16 +260,19 @@ public class BlockingNotificationMBeanServer implements MBeanServer {
     }
 
     @Override
+    @Deprecated(since = "1.0", forRemoval = true)
     public ObjectInputStream deserialize(ObjectName name, byte[] data) throws OperationsException {
         return mbs.deserialize(name, data);
     }
 
     @Override
+    @Deprecated(since = "1.0", forRemoval = true)
     public ObjectInputStream deserialize(String className, byte[] data) throws OperationsException, ReflectionException {
         return mbs.deserialize(className, data);
     }
 
     @Override
+    @Deprecated(since = "1.0", forRemoval = true)
     public ObjectInputStream deserialize(String className, ObjectName loaderName, byte[] data) throws OperationsException, ReflectionException {
         return mbs.deserialize(className, loaderName, data);
     }
