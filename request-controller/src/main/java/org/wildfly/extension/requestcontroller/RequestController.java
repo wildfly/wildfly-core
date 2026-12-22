@@ -17,6 +17,7 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.LinkedBlockingDeque;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicIntegerFieldUpdater;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.atomic.AtomicReferenceFieldUpdater;
 import java.util.function.BiConsumer;
 import java.util.function.Predicate;
@@ -26,11 +27,11 @@ import java.util.stream.Collectors;
 import org.jboss.as.server.suspend.ServerResumeContext;
 import org.jboss.as.server.suspend.ServerSuspendContext;
 import org.jboss.as.server.suspend.SuspendableActivity;
+import org.jboss.as.server.suspend.SuspendableActivityRegistration;
 import org.jboss.as.server.suspend.SuspendableActivityRegistry;
 import org.jboss.msc.service.Service;
 import org.jboss.msc.service.ServiceName;
 import org.jboss.msc.service.StartContext;
-import org.jboss.msc.service.StartException;
 import org.jboss.msc.service.StopContext;
 import org.wildfly.extension.requestcontroller.logging.RequestControllerLogger;
 
@@ -65,6 +66,7 @@ public class RequestController implements Service<RequestController>, Suspendabl
 
     private final boolean trackIndividualControlPoints;
     private final Supplier<SuspendableActivityRegistry> registry;
+    private final AtomicReference<SuspendableActivityRegistration> registration = new AtomicReference<>();
 
     public RequestController(boolean trackIndividualControlPoints, Supplier<SuspendableActivityRegistry> registry) {
         this.trackIndividualControlPoints = trackIndividualControlPoints;
@@ -318,16 +320,18 @@ public class RequestController implements Service<RequestController>, Suspendabl
     }
 
     @Override
-    public void start(StartContext startContext) throws StartException {
-        this.registry.get().registerActivity(this);
-        timer = new Timer();
+    public void start(StartContext startContext) {
+        try (SuspendableActivityRegistration registration = this.registration.getAndSet(this.registry.get().register(this))) {
+            timer = new Timer();
+        }
     }
 
     @Override
     public void stop(StopContext stopContext) {
-        this.registry.get().registerActivity(this);
-        timer.cancel();
-        timer = null;
+        try (SuspendableActivityRegistration registration = this.registration.getAndSet(null)) {
+            timer.cancel();
+            timer = null;
+        }
         while (!taskQueue.isEmpty()) {
             QueuedTask t = taskQueue.poll();
             if(t != null) {
